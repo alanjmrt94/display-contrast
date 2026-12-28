@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.6.3] - 2026-12-28
+
+### Added
+
+- Preset de fábrica `lift`: más brillo y aclarado de oscuros.
+- Slider de backlight de 1% junto a `+`/`−`.
+- Al Guardar se muestra `cambios guardados` a la izquierda.
+
+### Fixed
+
+- Lista y textos de presets de fábrica; valores de Mas contraste, Colores vivos, Luz de día, Extremo y Cine.
+- El tinte se aplica como ganancia de color, para que día frío y noche cálida no se inviertan en tema oscuro.
+- Backlight en la escala de GNOME (`SetBacklight`), sincronizado con las teclas. `+`/`−` redondean a decenas, salvo 1%.
+- El brillo se autoguarda. Cancelar restaura el último color guardado y cierra la ventana.
+- La primera apertura respeta iniciar minimizado; un segundo arranque reabre la ventana.
+- Al reinstalar o cambiar de versión se reinstalan los presets de fábrica.
+
+### Changed
+
+- Defaults de configuración: opciones de sesión tildadas y Gammastep en `together`.
+
 ## [0.6.2] - 2026-12-28
 
 ### Fixed

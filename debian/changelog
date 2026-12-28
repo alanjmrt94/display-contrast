@@ -1,3 +1,13 @@
+display-contrast (0.6.3-1) resolute; urgency=medium
+
+  * Refresh factory presets on reinstall or version change.
+  * Use the GNOME backlight scale, ten-step buttons, 1% slider and autosave.
+  * Apply tint as color gain so day and night no longer invert on dark themes.
+  * Show save confirmation; Cancel restores color and closes the window.
+  * Default session options on, Gammastep together, and honor start minimized.
+
+ -- alanjmrt94 <alanjmartinez94@gmail.com>  Mon, 28 Dec 2026 14:30:00 -0300
+
 display-contrast (0.6.2-1) resolute; urgency=medium
 
   * Fix Gammastep together mode: do not recompose the LUT on every Save.
