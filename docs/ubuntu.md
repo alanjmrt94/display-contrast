@@ -34,11 +34,9 @@ make uninstall
 
 Asegurate de tener `~/.local/bin` en el `PATH` (Ubuntu lo incluye por defecto en sesiones gráficas).
 
-## PPA Launchpad (preparado, no publicado)
+## PPA Launchpad
 
-Destino previsto: [ppa:alanjmrt94/ubuntu-tools](https://launchpad.net/~alanjmrt94/+archive/ubuntu/ubuntu-tools).
-
-Cuando exista el paquete en el PPA:
+PPA: [ppa:alanjmrt94/ubuntu-tools](https://launchpad.net/~alanjmrt94/+archive/ubuntu/ubuntu-tools).
 
 ```bash
 sudo add-apt-repository ppa:alanjmrt94/ubuntu-tools

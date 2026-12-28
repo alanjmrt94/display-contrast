@@ -4,7 +4,7 @@
 |-------|-------|-------------|
 | **Ubuntu (usuario)** | `make install` / `packaging/ubuntu/install.sh` | — |
 | **Debian / PPA** | `make deb` / `deb-src` / `sign` / `ppa-series` | `make upload` / `ppa-series-upload` → PPA |
-| **GitHub** | Scaffold CI | Repo remoto, Releases |
+| **GitHub** | Repo + CI | Releases |
 | **AppImage / Flatpak** | No planificado | Backlog baja prioridad |
 
 ## Ubuntu (script de usuario)

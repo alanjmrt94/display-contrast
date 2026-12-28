@@ -94,6 +94,12 @@ Commits: [Conventional Commits](https://www.conventionalcommits.org/).
 
 Public signing key: [`keys/alanjmrt94-signing-key.asc`](keys/alanjmrt94-signing-key.asc). See [`packaging/README.md`](packaging/README.md).
 
+## Donations
+
+If this tool helps you, you can support the work here:
+
+[https://cafecito.app/alanjmrt94](https://cafecito.app/alanjmrt94)
+
 ## License
 
 [LicenseRef-alanjmrt94-NDNS](LICENSE) — Copyright (c) 2025-2026 alanjmrt94.
