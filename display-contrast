@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Selector de contraste / color (Mutter nativo + herramientas).
+# Sin argumentos: dialogo GTK con vista previa en vivo.
+# Con argumentos: motor Python (CLI).
+#   display-contrast ui
+#   display-contrast preset contrast
+#   display-contrast restore
+#   display-contrast bright 40%
+#   display-contrast tools gcm
+set -euo pipefail
+
+# Resolver symlinks (p. ej. ~/.local/bin/display-contrast → …)
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(dirname "$SCRIPT_PATH")"
+PY=""
+for candidate in \
+  "$SCRIPT_DIR/display-contrast.py" \
+  "$SCRIPT_DIR/../share/display-contrast/display-contrast.py" \
+  "/usr/share/display-contrast/display-contrast.py"
+do
+  if [[ -f "$candidate" ]]; then
+    PY="$candidate"
+    break
+  fi
+done
+
+if [[ -z "$PY" ]]; then
+  echo "Error: no se encuentra display-contrast.py" >&2
+  exit 1
+fi
+
+# Evitar Gdk-CRITICAL de appmenu-gtk-module en Wayland (GNOME no usa global menu).
+if [[ -n "${GTK_MODULES:-}" ]]; then
+  GTK_MODULES="$(printf '%s' "$GTK_MODULES" | tr ':' '\n' | grep -Ev '^(appmenu-gtk-module|unity-gtk-module)$' | paste -sd: -)"
+  export GTK_MODULES
+fi
+
+if [[ $# -eq 0 ]]; then
+  if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+    exec python3 "$PY" ui
+  fi
+  python3 "$PY" list
+  echo
+  echo "Ejemplos: display-contrast preset contrast | bright 45% | tools gcm | ui"
+  exit 0
+fi
+
+exec python3 "$PY" "$@"
