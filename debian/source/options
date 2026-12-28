@@ -1,0 +1,12 @@
+# Excluir del tarball fuente (PPA / dpkg-buildpackage -S).
+tar-ignore = .git
+tar-ignore = .github
+tar-ignore = .cursor
+tar-ignore = .vscode
+tar-ignore = .idea
+tar-ignore = dist
+tar-ignore = build
+tar-ignore = *.deb
+tar-ignore = *.upload
+tar-ignore = .coverage
+tar-ignore = __pycache__

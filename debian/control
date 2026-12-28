@@ -1,0 +1,26 @@
+Source: display-contrast
+Section: utils
+Priority: optional
+Maintainer: alanjmrt94 <alanjmartinez94@gmail.com>
+Build-Depends: debhelper-compat (= 13), make
+Standards-Version: 4.6.2
+Homepage: https://launchpad.net/~alanjmrt94/+archive/ubuntu/ubuntu-tools
+Vcs-Git: https://github.com/alanjmrt94/display-contrast.git
+Vcs-Browser: https://github.com/alanjmrt94/display-contrast
+Rules-Requires-Root: no
+
+Package: display-contrast
+Architecture: all
+Depends: ${misc:Depends},
+         python3,
+         python3-dbus,
+         python3-gi,
+         gir1.2-gtk-3.0
+Recommends: gir1.2-ayatanaappindicator3-0.1 | gir1.2-ayatanaappindicatorglib-2.0
+Suggests: gnome-color-manager, gammastep, nvidia-settings
+Description: Native contrast and color adjustment for GNOME Wayland
+ Adjust contrast, gamma, vivacity and tint on GNOME Wayland via Mutter
+ DisplayConfig (CRTC gamma LUTs and optional CTM). Includes a GTK dialog
+ with live preview, CLI presets, backlight control and session restore.
+ .
+ Intended for Ubuntu/GNOME; packaged for PPA ppa:alanjmrt94/ubuntu-tools.

@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 python3-dbus python3-gi gir1.2-gtk-3.0
+
+      - name: Syntax check
+        run: python3 -m py_compile display-contrast.py
+
+      - name: CLI smoke
+        run: |
+          chmod +x display-contrast display-contrast.py
+          ./display-contrast --help
+          ./display-contrast --version
+          ./display-contrast list
+
+      - name: Sanitized docs (no local path leaks)
+        run: |
+          chmod +x scripts/ci-check-sanitized-docs.sh
+          sudo apt-get install -y ripgrep
+          ./scripts/ci-check-sanitized-docs.sh
+
+      - name: Ruff (non-blocking)
+        continue-on-error: true
+        run: |
+          pip install ruff
+          ruff check display-contrast.py

@@ -1,0 +1,20 @@
+#!/usr/bin/make -f
+
+export DH_VERBOSE = 1
+
+%:
+	dh $@
+
+override_dh_auto_clean:
+	$(MAKE) clean-build
+
+override_dh_auto_build:
+	@# Script Python; sin compilación
+
+override_dh_auto_install:
+	$(MAKE) install-system DESTDIR=$(CURDIR)/debian/display-contrast PREFIX=/usr
+
+override_dh_auto_test:
+	@chmod +x display-contrast display-contrast.py
+	python3 -m py_compile display-contrast.py
+	./display-contrast --help >/dev/null

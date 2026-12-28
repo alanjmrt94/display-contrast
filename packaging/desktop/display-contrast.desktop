@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Contraste y color
+Name[en]=Display Contrast
+Comment=Ajuste nativo de contraste y color (GNOME Mutter)
+Comment[en]=Native contrast and color adjustment (GNOME Mutter)
+Exec=display-contrast
+Icon=preferences-color
+Terminal=false
+Categories=Settings;DesktopSettings;
+StartupNotify=false
+Keywords=contrast;gamma;color;display;saturation;
