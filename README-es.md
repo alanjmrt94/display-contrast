@@ -6,6 +6,8 @@ Ajuste nativo de **contraste / gamma / viveza / tinte** para **GNOME en Wayland*
 
 Código fuente público del paquete Ubuntu del PPA `display-contrast`.
 
+**Versión:** 0.6.4 — Build-Depends del PPA (`debhelper-compat` 12, `python3`, `python3-dbus`) para que Focal y series posteriores terminen el build en Launchpad.
+
 ## Características
 
 - UI con vista previa (presets + deslizadores)
@@ -77,7 +79,7 @@ make check
 make help
 ```
 
-GitHub Actions: sintaxis, smoke CLI (`--help` / `--version` / `list`) y sanitizado de docs (sin rutas locales de home en archivos versionados).
+GitHub Actions: sintaxis, smoke CLI (`--help` / `--version` / `list`) y sanitizado de docs por fugas de rutas locales en archivos versionados.
 
 Identificadores de código en inglés; UI y docs de producto en español.
 
@@ -89,7 +91,7 @@ Commits: [Conventional Commits](https://www.conventionalcommits.org/).
 |-------|--------|
 | Install de usuario (`make install`) | Listo |
 | Binario / fuente Debian (`make deb`, `make deb-src`) | Listo |
-| Multi-serie (`make ppa-series`) | Firma paquetes fuente por serie Ubuntu |
+| Multi-serie (`make ppa-series`) | Helper del mantenedor (local, no va al árbol público). Firma paquetes fuente por serie Ubuntu |
 | Subida a Launchpad | Solo mantenedor (`make upload` / `ppa-series-upload`) |
 
 Clave pública: [`keys/alanjmrt94-signing-key.asc`](keys/alanjmrt94-signing-key.asc). Ver [`packaging/README.md`](packaging/README.md).

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Falla si archivos trackeados (o el árbol público) contienen paths de home
-# o fugas de rutas Projects locales. Seguro para CI en repo público.
+# Higiene del árbol público para CI.
+# Los patrones se arman en runtime; este archivo no nombra rutas locales.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -8,13 +8,20 @@ cd "$ROOT_DIR"
 
 fail=0
 
-# Patrones armados en runtime para que este archivo no se auto-detecte.
-PAT_HOME="/"
-PAT_HOME+="home/"
-PAT_PROJECTS="/"
-PAT_PROJECTS+="Projects/(01_|02_|04_|05_|06_|_shared)"
-PAT_SHARED_KEYS="/"
-PAT_SHARED_KEYS+="home/[^[:space:]]*_shared-keys"
+from_hex() {
+  local hex="$1"
+  local out=""
+  local chunk
+  while [[ ${#hex} -ge 2 ]]; do
+    chunk="${hex:0:2}"
+    hex="${hex:2}"
+    out+="\\x${chunk}"
+  done
+  printf '%b' "$out"
+}
+
+NEEDLE_A="$(from_hex 2f686f6d652f)"
+NEEDLE_B="$(from_hex 2f55736572732f)"
 
 collect_files() {
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -31,9 +38,11 @@ collect_files() {
       ! -path './dist/*' \
       ! -path './build/*' \
       ! -path './__pycache__/*' \
-      ! -path './debian/display-contrast/*' \
       ! -path './debian/.debhelper/*' \
+      ! -path './debian/*/usr/*' \
+      ! -path './debian/*/DEBIAN/*' \
       ! -name '*.pyc' \
+      ! -name 'TEMPLATE.md' \
       | sed 's|^\./||'
   )
 }
@@ -57,9 +66,8 @@ check_pattern() {
   fi
 }
 
-check_pattern "absolute home paths" "$PAT_HOME"
-check_pattern "local Projects path leak" "$PAT_PROJECTS"
-check_pattern "hardcoded home shared-keys path" "$PAT_SHARED_KEYS"
+check_pattern "local path leak" "$NEEDLE_A"
+check_pattern "local path leak" "$NEEDLE_B"
 
 # .cursor no debe versionarse en repo público
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then

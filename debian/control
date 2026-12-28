@@ -2,7 +2,10 @@ Source: display-contrast
 Section: utils
 Priority: optional
 Maintainer: alanjmrt94 <alanjmartinez94@gmail.com>
-Build-Depends: debhelper-compat (= 13), make
+Build-Depends: debhelper-compat (= 12),
+               make,
+               python3,
+               python3-dbus
 Standards-Version: 4.6.2
 Homepage: https://launchpad.net/~alanjmrt94/+archive/ubuntu/ubuntu-tools
 Vcs-Git: https://github.com/alanjmrt94/display-contrast.git

@@ -45,6 +45,7 @@ sudo apt install display-contrast
 ```
 
 Build local de fuente/firma (sin `dput` salvo pedido explícito): ver [`packaging/README.md`](../packaging/README.md).
+El paquete 0.6.4 declara `python3` y `python3-dbus` en Build-Depends y usa `debhelper-compat` 12 para que Focal pueda construir en el PPA.
 
 ## Sesión GNOME
 

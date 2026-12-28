@@ -6,6 +6,8 @@ Native **contrast / gamma / vivacity / tint** adjustment for **GNOME on Wayland*
 
 Public source for the Ubuntu PPA package `display-contrast`.
 
+**Version:** 0.6.4 — PPA Build-Depends (`debhelper-compat` 12, `python3`, `python3-dbus`) so Focal and later series can finish the Launchpad build.
+
 ## Features
 
 - Live preview UI (presets + sliders)
@@ -77,7 +79,7 @@ make check
 make help
 ```
 
-GitHub Actions runs syntax check, CLI smoke (`--help` / `--version` / `list`), and a docs sanitizer (no local home paths in tracked files).
+GitHub Actions runs syntax check, CLI smoke (`--help` / `--version` / `list`), and a docs sanitizer for local path leaks in tracked files.
 
 Code identifiers are in English; UI strings and product docs are in Spanish (this README is English; see `README-es.md`).
 
@@ -89,7 +91,7 @@ Commits: [Conventional Commits](https://www.conventionalcommits.org/).
 |---------|--------|
 | User install (`make install`) | Ready |
 | Debian binary / source (`make deb`, `make deb-src`) | Ready |
-| Multi-series (`make ppa-series`) | Signs source packages per Ubuntu series |
+| Multi-series (`make ppa-series`) | Maintainer helper (local, not in the public tree). Signs source packages per Ubuntu series |
 | Launchpad upload | Maintainer only (`make upload` / `ppa-series-upload`) |
 
 Public signing key: [`keys/alanjmrt94-signing-key.asc`](keys/alanjmrt94-signing-key.asc). See [`packaging/README.md`](packaging/README.md).
