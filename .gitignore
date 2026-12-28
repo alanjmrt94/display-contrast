@@ -1,0 +1,70 @@
+# Agent / IDE local (nunca al remoto público)
+.cursor/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.orig
+*.rej
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+*.egg
+.venv/
+venv/
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+
+# Entorno / secretos
+.env
+.env.*
+!.env.example
+.env-backup
+keys/*.secret.asc
+*.secret
+*.secret.asc
+secrets/
+
+# Build / dist
+build/
+dist/
+tmp/
+*.AppImage
+*.log
+
+# Paquetes y artefactos Debian (raíz, padre o dist/)
+*.deb
+*.ddeb
+*.dsc
+*.changes
+*.build
+*.buildinfo
+*.tar.gz
+*.tar.xz
+*.upload
+*.debhelper.log
+debian/files
+debian/.debhelper/
+debian/display-contrast/
+debian/display-contrast.substvars
+debian/debhelper-build-stamp
+debian/tmp/
+
+# Restos dpkg-buildpackage / debsign
+display-contrast_*.build
+display-contrast_*.buildinfo
+display-contrast_*.changes
+display-contrast_*.dsc
+display-contrast_*.tar.*
+display-contrast_*.upload
+display-contrast-dbgsym_*

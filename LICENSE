@@ -1,0 +1,33 @@
+alanjmrt94 Source-Available License (No Derivatives, No Sale)
+Copyright (c) 2025-2026 alanjmrt94 <alanjmartinez94@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to use
+and to redistribute copies of the Software, subject to the following conditions:
+
+1. Attribution. The above copyright notice and this permission notice shall be
+   included in all copies or substantial portions of the Software. Redistributions
+   must retain a clear reference to this original license and copyright holder.
+
+2. No modification. You may not modify, adapt, translate, reverse engineer (except
+   to the extent that applicable law prohibits this restriction), or create
+   derivative works based on the Software. You may only redistribute the Software
+   in unmodified form as provided by the copyright holder.
+
+3. No sale. You may not sell the Software, charge a fee for copies of the Software,
+   or commercially redistribute the Software for payment. Personal and
+   organizational use of unmodified copies (including installing from the author's
+   Ubuntu PPA) is permitted without charge from this license.
+
+4. No sublicensing of extra rights. You may not grant others rights that you do
+   not have under this license.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+SPDX-License-Identifier: LicenseRef-alanjmrt94-NDNS
