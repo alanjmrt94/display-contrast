@@ -6,7 +6,7 @@ Native **contrast / gamma / vivacity / tint** adjustment for **GNOME on Wayland*
 
 Public source for the Ubuntu PPA package `display-contrast`.
 
-**Version:** 0.6.4 — PPA Build-Depends (`debhelper-compat` 12, `python3`, `python3-dbus`) so Focal and later series can finish the Launchpad build.
+**Version:** 0.7.6 — UI in Spanish and English, safer autostart, Gammastep `pkill -x`, night-light validation, PPA series `stonking`, and tighter CI.
 
 ## Features
 
@@ -14,10 +14,11 @@ Public source for the Ubuntu PPA package `display-contrast`.
 - Built-in and custom presets (saved under XDG config). On reinstall or version change, built-in presets are refreshed from the package
 - Autostart: restore LUT on login and/or open the app (optionally minimized to tray). Defaults enable session options and Gammastep `together`
 - Backlight on the GNOME scale: `+`/`−` snap to tens (floor 1%), slider moves by 1%, and the value is saved immediately
-- Save shows `cambios guardados`; Cancel restores the last saved color state and closes the window
+- Save shows a confirmation; Cancel restores the last saved color state and closes the window
 - Optional night light, per-channel RGB gain, and CTM force (experimental)
 - External tools launcher (GNOME Color Manager, gammastep, nvidia-settings)
 - `doctor` / `status` for Mutter, autostart hooks, and conflicting color apps
+- UI language: Spanish and English; default `auto` (system locale). Override with `--lang auto|es|en` or `UI_LANG`
 
 ## Requirements
 

@@ -6,7 +6,7 @@ Ajuste nativo de **contraste / gamma / viveza / tinte** para **GNOME en Wayland*
 
 Código fuente público del paquete Ubuntu del PPA `display-contrast`.
 
-**Versión:** 0.6.4 — Build-Depends del PPA (`debhelper-compat` 12, `python3`, `python3-dbus`) para que Focal y series posteriores terminen el build en Launchpad.
+**Versión:** 0.7.6 — UI en español e inglés, autostart más seguro, `pkill -x` de Gammastep, validación de luz nocturna, serie PPA `stonking` y CI más estricto.
 
 ## Características
 
@@ -18,6 +18,7 @@ Código fuente público del paquete Ubuntu del PPA `display-contrast`.
 - Luz nocturna, ganancia RGB por canal y forzar CTM (experimentales)
 - Lanzador de herramientas externas (GCM, gammastep, nvidia-settings)
 - `doctor` / `status` para Mutter, hooks de autostart y apps de color conflictivas
+- Idioma de la UI: español e inglés; default `auto` (locale del sistema). Forzar con `--lang auto|es|en` o `UI_LANG`
 
 ## Requisitos
 

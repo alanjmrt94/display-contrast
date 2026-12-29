@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "display-contrast"
-version = "0.6.4"
+version = "0.7.6"
 description = "Native contrast / gamma / saturation adjustment for GNOME Wayland (Mutter)"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -15,7 +15,7 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: X11 Applications :: GTK",
     "Intended Audience :: End Users/Desktop",
-    "License :: Other/Proprietary License",
+    "License :: Other/Proprietary License",  # LicenseRef-alanjmrt94-NDNS (source-available)
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",

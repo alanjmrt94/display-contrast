@@ -34,7 +34,7 @@ Variables útiles:
 | `DEBSIGN_KEYID` | `5077A813F9AE818752168EA173140C59FF3EBE5D` |
 | `LAUNCHPAD_PPA` | `ppa:alanjmrt94/ubuntu-tools` |
 | `SHARED_KEYS` | (vacío) — opcional: dir local del mantenedor con `launchpad/ubuntu-tools.env` |
-| `PPA_SERIES` | `focal jammy noble resolute` |
+| `PPA_SERIES` | `focal jammy noble resolute stonking` |
 
 Build-Depends del paquete: `debhelper-compat (= 12)`, `make`, `python3`, `python3-dbus`.
 Compat 13 no está en el archivo de Focal; el chroot de Launchpad no trae `python3` si no se declara, y `--help` importa D-Bus.

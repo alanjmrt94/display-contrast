@@ -1,3 +1,46 @@
+display-contrast (0.7.6-1) resolute; urgency=medium
+
+  * Document LicenseRef-alanjmrt94-NDNS next to the PyPI classifier.
+
+ -- alanjmrt94 <alanjmartinez94@gmail.com>  Mon, 28 Dec 2026 23:03:25 -0300
+
+display-contrast (0.7.5-1) resolute; urgency=medium
+
+  * Harden CI permissions, pin checkout and ruff, and cover i18n plus
+    invalid --night-light.
+
+ -- alanjmrt94 <alanjmartinez94@gmail.com>  Mon, 28 Dec 2026 23:03:25 -0300
+
+display-contrast (0.7.4-1) resolute; urgency=medium
+
+  * Add stonking to the PPA upload series.
+
+ -- alanjmrt94 <alanjmartinez94@gmail.com>  Mon, 28 Dec 2026 23:03:25 -0300
+
+display-contrast (0.7.3-1) resolute; urgency=medium
+
+  * Reject a non-numeric --night-light value with a clear error.
+
+ -- alanjmrt94 <alanjmartinez94@gmail.com>  Mon, 28 Dec 2026 23:03:25 -0300
+
+display-contrast (0.7.2-1) resolute; urgency=medium
+
+  * Stop Gammastep with pkill -x only.
+
+ -- alanjmrt94 <alanjmartinez94@gmail.com>  Mon, 28 Dec 2026 23:03:25 -0300
+
+display-contrast (0.7.1-1) resolute; urgency=medium
+
+  * Point autostart at this install and quote Exec= when needed.
+
+ -- alanjmrt94 <alanjmartinez94@gmail.com>  Mon, 28 Dec 2026 23:03:25 -0300
+
+display-contrast (0.7.0-1) resolute; urgency=medium
+
+  * Add Spanish and English UI/CLI with --lang and UI_LANG.
+
+ -- alanjmrt94 <alanjmartinez94@gmail.com>  Mon, 28 Dec 2026 23:03:25 -0300
+
 display-contrast (0.6.4-1) resolute; urgency=medium
 
   * Fix PPA builds: depend on debhelper-compat 12 so Focal can install

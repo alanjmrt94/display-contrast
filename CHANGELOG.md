@@ -5,6 +5,51 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.7.6] - 2026-12-28
+
+### Changed
+
+- El classifier de PyPI documenta `LicenseRef-alanjmrt94-NDNS` (source-available).
+
+## [0.7.5] - 2026-12-28
+
+### Changed
+
+- CI: `permissions: contents: read`, checkout pineado, `persist-credentials: false`.
+- CI compila `i18n.py`, prueba el help en ES/EN, rechaza `--night-light` inválido y pinea `ruff==0.6.9`.
+
+## [0.7.4] - 2026-12-28
+
+### Changed
+
+- Series de upload PPA: se suma `stonking`.
+
+## [0.7.3] - 2026-12-28
+
+### Fixed
+
+- `--night-light` no numérico termina con código 2 y un mensaje claro, sin traceback.
+
+## [0.7.2] - 2026-12-28
+
+### Fixed
+
+- Al apagar Gammastep se usa `pkill -x`; ya no hay un `pkill -f` amplio.
+
+## [0.7.1] - 2026-12-28
+
+### Fixed
+
+- El autostart usa el binario de esta instalación, no el primer `display-contrast` del `PATH`.
+- `Exec=` queda citado si la ruta tiene espacios u otros caracteres reservados.
+
+## [0.7.0] - 2026-12-28
+
+### Added
+
+- UI y CLI en español e inglés. Default `auto` (locale). Forzar con `--lang auto|es|en` o `UI_LANG`.
+- Catálogo `i18n.py` instalado junto al motor.
+
 ## [0.6.4] - 2026-12-28
 
 ### Fixed
