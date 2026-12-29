@@ -19,6 +19,24 @@ import sys
 import time
 from pathlib import Path
 
+from i18n import current_language, set_language, t, tf
+
+
+def preset_label(name: str, meta: dict) -> str:
+    if name in PRESETS:
+        key = f"preset_{name}"
+        translated = t(key)
+        if translated != key:
+            return translated
+    return str(meta.get("label", name))
+
+
+def tool_label(key: str, meta: dict) -> str:
+    translated = t(f"tool_{key.replace('-', '_')}")
+    if translated != f"tool_{key.replace('-', '_')}":
+        return translated
+    return str(meta.get("label", key))
+
 _VERSION_FILE = Path(__file__).resolve().parent / "VERSION"
 try:
     __version__ = _VERSION_FILE.read_text(encoding="utf-8").strip()
@@ -28,7 +46,11 @@ except OSError:
 try:
     import dbus
 except ImportError:
-    print("Falta el paquete python3-dbus.", file=sys.stderr)
+    try:
+        from i18n import t as _t_missing
+    except ImportError:
+        _t_missing = lambda _k: "Falta el paquete python3-dbus."  # noqa: E731
+    print(_t_missing("missing_dbus"), file=sys.stderr)
     sys.exit(1)
 
 CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
@@ -58,11 +80,12 @@ COLOR_COMPETITORS = (
 GAMMASTEP_MODES = ("together", "override", "disable")
 DEFAULT_GAMMASTEP_MODE = "together"
 GAMMASTEP_AUTOSTART = AUTOSTART_DIR / "gammastep-indicator.desktop"
-GAMMASTEP_MODE_LABELS = {
-    "together": "Trabajar juntos",
-    "override": "Override (display-contrast manda)",
-    "disable": "Deshabilitar Gammastep",
-}
+def gammastep_mode_label(mode: str) -> str:
+    return {
+        "together": t("gs_together"),
+        "override": t("gs_override"),
+        "disable": t("gs_disable"),
+    }.get(mode, mode)
 
 # Cache del modo «juntos»: base de Gammastep y última LUT compuesta por CRTC.
 _TOGETHER_CACHE: dict = {"base": {}, "written": {}, "mode": None}
@@ -83,11 +106,14 @@ SETTINGS_DEFAULTS = {
     "exp_shadows": 0.0,
 }
 
-COLOR_MODE_LABELS = {
-    0: "sRGB / predeterminado",
-    1: "BT.2100",
-    2: "BT.2100 / HDR",
-}
+def color_mode_label(cm: int) -> str:
+    if cm == 0:
+        return t("color_srgb")
+    if cm == 1:
+        return "BT.2100"
+    if cm == 2:
+        return "BT.2100 / HDR"
+    return tf("color_mode_n", cm=cm)
 
 # Presets: contrast, gamma, brightness, saturation (viveza), tint (-1 azul .. +1 ambar),
 # night_light: None = no tocar | False = off | int Kelvin
@@ -223,23 +249,43 @@ def serial_of(iface) -> int:
 
 
 def resolve_wrapper() -> Path:
-    """Binario a usar en Exec= de autostart (PATH / FHS / junto al .py)."""
-    which = shutil.which("display-contrast")
-    if which:
-        return Path(which).resolve()
-    usr_bin = Path("/usr/bin/display-contrast")
-    if usr_bin.is_file() and os.access(usr_bin, os.X_OK):
-        return usr_bin
-    # Desarrollo: wrapper al lado del .py (repo / install usuario).
+    """Binario a usar en Exec= de autostart (instalación actual, no PATH)."""
+    # Desarrollo: wrapper al lado del .py (repo).
     local = SCRIPT_DIR / "display-contrast"
     if local.is_file() and os.access(local, os.X_OK):
         return local.resolve()
-    # Deb: .py en /usr/share/display-contrast → bin en /usr/bin
+    # Deb / install usuario: .py en <prefix>/share/display-contrast → <prefix>/bin
     if SCRIPT_DIR.name == "display-contrast" and (SCRIPT_DIR / "display-contrast.py").is_file():
         sibling = SCRIPT_DIR.parent.parent / "bin" / "display-contrast"
         if sibling.is_file():
             return sibling.resolve()
+    usr_bin = Path("/usr/bin/display-contrast")
+    if usr_bin.is_file() and os.access(usr_bin, os.X_OK):
+        return usr_bin
+    which = shutil.which("display-contrast")
+    if which:
+        return Path(which).resolve()
     return local
+
+
+def desktop_exec_quote(value: str) -> str:
+    """Cita un token de Exec= si tiene espacios u otros caracteres reservados."""
+    text = str(value)
+    if text and not any(ch in text for ch in ' \t\n"\'\\><~|&;$*?#`()'):
+        return text
+    escaped = (
+        text.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("`", "\\`")
+        .replace("$", "\\$")
+    )
+    return f'"{escaped}"'
+
+
+def desktop_exec_line(wrapper: Path, *args: str) -> str:
+    parts = [desktop_exec_quote(str(wrapper))]
+    parts.extend(desktop_exec_quote(arg) for arg in args)
+    return " ".join(parts)
 
 
 def append_restore_log(ok: bool, message: str) -> None:
@@ -382,7 +428,6 @@ def stop_gammastep(*, reset_ramps: bool = True) -> None:
     for cmd in (
         ["pkill", "-TERM", "-x", "gammastep-indicator"],
         ["pkill", "-TERM", "-x", "gammastep"],
-        ["pkill", "-TERM", "-f", "gammastep-indicator"],
     ):
         subprocess.run(
             cmd,
@@ -486,9 +531,49 @@ def crtc_gamma_readable(iface=None) -> bool:
         return False
 
 
+GAMMA_MIN = 0.1
+GAMMA_MAX = 5.0
+
+
+def clamp_gamma(gamma: float) -> float:
+    """Gamma usable: mayor que 0 y dentro de un rango razonable."""
+    try:
+        value = float(gamma)
+    except (TypeError, ValueError):
+        return 1.0
+    if value != value:  # NaN
+        return 1.0
+    return max(GAMMA_MIN, min(GAMMA_MAX, value))
+
+
+def _as_float(value, default: float) -> float:
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return default
+    if out != out:
+        return default
+    return out
+
+
+def _as_bool(value, default: bool) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        low = value.strip().lower()
+        if low in ("1", "true", "yes", "on"):
+            return True
+        if low in ("0", "false", "no", "off"):
+            return False
+    return default
+
+
 def tone_map(x: float, contrast: float, gamma: float, brightness: float) -> float:
     y = (x - 0.5) * contrast + 0.5 + brightness
     y = max(0.0, min(1.0, y))
+    gamma = clamp_gamma(gamma)
     if gamma != 1.0 and y > 0.0:
         y = y ** (1.0 / gamma)
     return y
@@ -768,7 +853,7 @@ def _change_mutter_backlight(percent: int) -> float:
 
     ser, _crtcs, outputs, *_rest = iface.GetResources()
     if not outputs:
-        raise RuntimeError("No hay salidas de video")
+        raise RuntimeError(t("err_no_outputs"))
     target = 0
     for idx, out in enumerate(outputs):
         props = out[7] if len(out) > 7 else {}
@@ -1040,6 +1125,36 @@ def load_state() -> dict:
             pass
     if "apply_on_login" not in stored:
         base["apply_on_login"] = bool(base.get("persist", True))
+    defaults = {
+        "contrast": d["contrast"],
+        "gamma": d["gamma"],
+        "brightness": d["brightness"],
+        "saturation": d["saturation"],
+        "tint": d["tint"],
+        "exp_rgb_r": 1.0,
+        "exp_rgb_g": 1.0,
+        "exp_rgb_b": 1.0,
+        "exp_warmth": 0.0,
+        "exp_shadows": 0.0,
+    }
+    for key, default in defaults.items():
+        base[key] = _as_float(base.get(key), default)
+    base["gamma"] = clamp_gamma(base["gamma"])
+    base["contrast"] = max(0.0, min(3.0, base["contrast"]))
+    for flag, default in (
+        ("persist", True),
+        ("apply_on_login", True),
+        ("start_on_login", True),
+        ("start_minimized", True),
+        ("close_to_tray", True),
+        ("exp_force_ctm", False),
+    ):
+        base[flag] = _as_bool(base.get(flag), default)
+    if not isinstance(base.get("preset"), str):
+        base["preset"] = DEFAULT_PRESET
+    nl = base.get("night_light")
+    if nl is not None and not isinstance(nl, (bool, int, float)):
+        base["night_light"] = d.get("night_light")
     base["persist"] = bool(base.get("apply_on_login", True))
     base["gammastep_mode"] = normalize_gammastep_mode(base.get("gammastep_mode"))
     return base
@@ -1063,6 +1178,11 @@ def apply(
     save: bool = True,
 ) -> int:
     """Aplica LUT (y CTM si hay). Devuelve cuántos CRTC recibieron SetCrtcGamma."""
+    contrast = _as_float(contrast, 1.0)
+    gamma = clamp_gamma(gamma)
+    brightness = _as_float(brightness, 0.0)
+    saturation = _as_float(saturation, 1.0)
+    tint = _as_float(tint, 0.0)
     mode = normalize_gammastep_mode(load_state().get("gammastep_mode"))
     if save:
         enforce_gammastep_policy(mode)
@@ -1078,7 +1198,7 @@ def apply(
         [crtc] if crtc is not None else active_crtc_indices(crtcs)
     )
     if not crtc_indices:
-        raise RuntimeError("No hay CRTCs disponibles")
+        raise RuntimeError(t("err_no_crtcs"))
 
     size = None
     for idx in crtc_indices:
@@ -1092,7 +1212,7 @@ def apply(
         except Exception:
             continue
     if size is None:
-        raise RuntimeError("No se pudo leer gamma de ningún CRTC")
+        raise RuntimeError(t("err_gamma_read"))
 
     warm = 0.0 if warmth is None else float(warmth)
     shad = 0.0 if shadows is None else float(shadows)
@@ -1143,7 +1263,7 @@ def apply(
 
     if applied == 0:
         detail = f": {last_err}" if last_err else ""
-        raise RuntimeError(f"No se pudo aplicar gamma a ningún CRTC{detail}")
+        raise RuntimeError(tf("err_gamma_apply", detail=detail))
 
     # CTM real solo si el driver lo expone (este eDP Intel no lo hace en Wayland).
     matrix = saturation_ctm(saturation)
@@ -1200,7 +1320,7 @@ def apply_identity_gamma() -> int:
     _ser, crtcs, _outputs, *_rest = iface.GetResources()
     idxs = active_crtc_indices(crtcs)
     if not idxs:
-        raise RuntimeError("No hay CRTCs activos")
+        raise RuntimeError(t("err_no_active_crtcs"))
     size = None
     for idx in idxs:
         try:
@@ -1211,7 +1331,7 @@ def apply_identity_gamma() -> int:
         except Exception:
             continue
     if not size:
-        raise RuntimeError("No se pudo leer tamaño de LUT")
+        raise RuntimeError(t("err_lut_size"))
     denom = max(size - 1, 1)
     linear = dbus.Array(
         [dbus.UInt16(int(round(i * 65535.0 / denom))) for i in range(size)],
@@ -1228,7 +1348,7 @@ def apply_identity_gamma() -> int:
         except Exception:
             continue
     if applied == 0:
-        raise RuntimeError("No se pudo aplicar LUT identidad")
+        raise RuntimeError(t("err_identity"))
     return applied
 
 
@@ -1273,20 +1393,24 @@ def ensure_session_hooks(st: dict | None = None) -> None:
     if apply_on:
         _write_autostart_desktop(
             AUTOSTART_RESTORE,
-            name="Restaurar contraste de pantalla",
-            comment="Reaplica contraste/saturación guardados al iniciar sesión",
-            exec_line=f"{wrapper} restore",
+            name=t("autostart_restore_name"),
+            comment=t("autostart_restore_comment"),
+            exec_line=desktop_exec_line(wrapper, "restore"),
             delay=4,
         )
     elif AUTOSTART_RESTORE.is_file():
         AUTOSTART_RESTORE.unlink()
 
     if start_on:
-        ui_cmd = f"{wrapper} ui --minimized" if minimized else f"{wrapper} ui"
+        ui_cmd = (
+            desktop_exec_line(wrapper, "ui", "--minimized")
+            if minimized
+            else desktop_exec_line(wrapper, "ui")
+        )
         _write_autostart_desktop(
             AUTOSTART_APP,
-            name="Contraste y color",
-            comment="Abre el ajuste de contraste (bandeja / ventana)",
+            name=t("autostart_app_name"),
+            comment=t("autostart_app_comment"),
             exec_line=ui_cmd,
             delay=6,
         )
@@ -1335,13 +1459,13 @@ def cmd_restore() -> int:
     """Reaplica LUT al login con reintentos y pasadas diferidas."""
     st = load_state()
     if not st.get("apply_on_login", st.get("persist", True)):
-        msg = "Aplicar al inicio desactivado; no se restaura."
+        msg = t("restore_disabled")
         print(msg)
         append_restore_log(True, msg)
         return 0
 
     if not wait_for_mutter(timeout=45.0):
-        msg = "Mutter/CRTC no disponibles; no se pudo restaurar."
+        msg = t("mutter_unavailable")
         print(msg, file=sys.stderr)
         append_restore_log(False, msg)
         return 1
@@ -1363,10 +1487,10 @@ def cmd_restore() -> int:
                 break
         except Exception as exc:
             last_exc = exc
-            print(f"Reintento restore: {exc}", file=sys.stderr)
+            print(tf("restore_retry", exc=exc), file=sys.stderr)
             time.sleep(1.5)
     else:
-        msg = f"Restore falló tras reintentos: {last_exc}"
+        msg = tf("restore_failed", exc=last_exc)
         print(msg, file=sys.stderr)
         append_restore_log(False, msg)
         return 1
@@ -1380,13 +1504,13 @@ def cmd_restore() -> int:
             if live is not None and not _backlight_matches(live, target):
                 set_backlight_percent(target)
         except Exception as exc:
-            print(f"Aviso backlight: {exc}", file=sys.stderr)
+            print(tf("bl_warn", exc=exc), file=sys.stderr)
 
     summary = (
         f"preset={st.get('preset')} contraste={st.get('contrast')} "
         f"sat={st.get('saturation')} crtcs={applied}"
     )
-    print(f"Restaurado {summary}")
+    print(tf("restored", summary=summary))
     append_restore_log(True, summary)
 
     # Pasadas diferidas absolutas: gsd-color / gammastep pueden pisar el LUT.
@@ -1397,10 +1521,10 @@ def cmd_restore() -> int:
             time.sleep(wait)
         try:
             n = _apply_saved_state(st, save=False)
-            print(f"Reapply diferido +{target:.0f}s: crtcs={n}", file=sys.stderr)
+            print(tf("reapply_later", t=target, n=n), file=sys.stderr)
             append_restore_log(True, f"reapply +{target:.0f}s crtcs={n}")
         except Exception as exc:
-            print(f"Reapply diferido +{target:.0f}s falló: {exc}", file=sys.stderr)
+            print(tf("reapply_fail", t=target, exc=exc), file=sys.stderr)
             append_restore_log(False, f"reapply +{target:.0f}s {exc}")
 
     return 0
@@ -1421,45 +1545,54 @@ def _desktop_exec_line(path: Path) -> str | None:
 def cmd_status() -> int:
     st = load_state()
     wrapper = resolve_wrapper()
+    yn = lambda flag: t("yes") if flag else t("no")
     print(
-        f"contraste={st.get('contrast')}  gamma={st.get('gamma')}  "
-        f"brillo_sw={st.get('brightness')}  viveza={st.get('saturation')}  "
-        f"tinte={st.get('tint', 0.0)}  luz_nocturna={st.get('night_light')}"
+        tf(
+            "status_line1",
+            c=st.get("contrast"),
+            g=st.get("gamma"),
+            b=st.get("brightness"),
+            s=st.get("saturation"),
+            t=st.get("tint", 0.0),
+            nl=st.get("night_light"),
+        )
     )
     print(
-        f"preset={st.get('preset')}  "
-        f"aplicar_al_inicio={st.get('apply_on_login', st.get('persist', True))}  "
-        f"arrancar_al_inicio={st.get('start_on_login', True)}  "
-        f"minimizado={st.get('start_minimized', True)}  "
-        f"cerrar_systray={st.get('close_to_tray', True)}  "
-        f"gammastep={normalize_gammastep_mode(st.get('gammastep_mode'))}"
+        tf(
+            "status_line2",
+            p=st.get("preset"),
+            apply=st.get("apply_on_login", st.get("persist", True)),
+            start=st.get("start_on_login", True),
+            min=st.get("start_minimized", True),
+            tray=st.get("close_to_tray", True),
+            gs=normalize_gammastep_mode(st.get("gammastep_mode")),
+        )
     )
     print(
-        f"gammastep instalado={'si' if gammastep_installed() else 'no'}  "
-        f"corriendo={'si' if gammastep_running() else 'no'}  "
-        f"autostart={'si' if autostart_entry_enabled(GAMMASTEP_AUTOSTART) else 'no'}"
+        tf(
+            "status_gs",
+            inst=yn(gammastep_installed()),
+            run=yn(gammastep_running()),
+            auto=yn(autostart_entry_enabled(GAMMASTEP_AUTOSTART)),
+        )
     )
-    print(f"wrapper: {wrapper}  existe={'si' if wrapper.is_file() else 'no'}")
+    print(tf("status_wrapper", path=wrapper, exists=yn(wrapper.is_file())))
     rest_exec = _desktop_exec_line(AUTOSTART_RESTORE)
     app_exec = _desktop_exec_line(AUTOSTART_APP)
     print(
-        f"autostart restore={'si' if AUTOSTART_RESTORE.is_file() else 'no'} "
-        f"({AUTOSTART_RESTORE})"
+        tf("status_restore", on=yn(AUTOSTART_RESTORE.is_file()), path=AUTOSTART_RESTORE)
         + (f" Exec={rest_exec}" if rest_exec else "")
     )
     print(
-        f"autostart app={'si' if AUTOSTART_APP.is_file() else 'no'} ({AUTOSTART_APP})"
+        tf("status_app", on=yn(AUTOSTART_APP.is_file()), path=AUTOSTART_APP)
         + (f" Exec={app_exec}" if app_exec else "")
     )
-    print(f"estado: {STATE_FILE}")
+    print(tf("status_state", path=STATE_FILE))
     last = read_last_restore_log()
-    if last:
-        print(f"ultimo_restore: {last}")
-    else:
-        print("ultimo_restore: (sin registro)")
+    print(tf("last_restore_cli", last=last or t("no_log")))
     comps = list_color_competitors()
     if comps:
-        print(f"aviso_competidores_autostart: {', '.join(comps)}")
+        print(tf("competitors", names=", ".join(comps)))
     try:
         out = subprocess.check_output(
             [
@@ -1479,19 +1612,19 @@ def cmd_status() -> int:
             ],
             text=True,
         ).strip()
-        print(f"GNOME Luz nocturna: enabled={out} temp={temp}")
+        print(tf("gnome_night", en=out, temp=temp))
     except Exception:
         pass
     bp = backlight_percent()
     if bp is not None:
-        print(f"backlight: {bp:.0f}%")
+        print(tf("backlight", bp=bp))
         if st.get("backlight_percent") is not None:
-            print(f"backlight guardado: {st['backlight_percent']}%")
+            print(tf("backlight_saved", bp=st["backlight_percent"]))
     for key, meta in TOOLS.items():
         bin_name = meta["bin"]
         fb = meta.get("fallback")
         ok = shutil.which(bin_name) or (fb and shutil.which(fb))
-        print(f"herramienta {key}: {'OK' if ok else 'faltante'} ({bin_name})")
+        print(tf("tool_line", key=key, ok="OK" if ok else t("missing"), bin=bin_name))
     return 0
 
 
@@ -1499,52 +1632,55 @@ def cmd_doctor() -> int:
     """Diagnóstico de sesión Mutter, hooks y posibles conflictos."""
     issues = 0
     wrapper = resolve_wrapper()
-    print(f"versión: {__version__}")
-    print(f"wrapper: {wrapper}")
+    print(tf("doctor_version", v=__version__))
+    print(tf("doctor_wrapper", path=wrapper))
     if not wrapper.is_file():
-        print("  ERROR: el wrapper no existe (autostart fallará).")
+        print(t("doctor_wrapper_missing"))
         issues += 1
     elif not os.access(wrapper, os.X_OK):
-        print("  ERROR: el wrapper no es ejecutable.")
+        print(t("doctor_wrapper_exec"))
         issues += 1
     else:
-        print("  OK")
+        print(t("ok"))
 
     tray = choose_tray_backend()
     codename, _ver = ubuntu_series_info()
     desktop = ",".join(sorted(desktop_session_tokens())) or "?"
     if tray is None:
-        print("bandeja: sin backend AppIndicator instalado")
+        print(t("tray_none"))
         issues += 1
     else:
         print(
-            f"bandeja: {tray['namespace']} {tray['version']} "
-            f"({tray['kind']}; ubuntu={codename or '?'} desktop={desktop})"
+            tf(
+                "tray_backend",
+                ns=tray["namespace"],
+                ver=tray["version"],
+                kind=tray["kind"],
+                ubuntu=codename or "?",
+                desktop=desktop,
+            )
         )
         if not tray["dbusmenu"] and not tray_host_prefers_gio_menu():
-            print(
-                "  aviso: este backend no exporta dbusmenu; "
-                "en GNOME el icono puede no abrir el menú"
-            )
+            print(t("tray_dbusmenu"))
             issues += 1
 
-    print(f"estado: {STATE_FILE} {'OK' if STATE_FILE.is_file() else 'falta'}")
+    print(tf("state_ok", path=STATE_FILE, ok="OK" if STATE_FILE.is_file() else t("missing_state")))
     st = load_state()
     apply_on = bool(st.get("apply_on_login", st.get("persist", True)))
     start_on = bool(st.get("start_on_login", True))
-    print(f"aplicar_al_inicio={apply_on}  arrancar_al_inicio={start_on}")
+    print(tf("apply_start", apply=apply_on, start=start_on))
 
     try:
         iface = mutter()
         serial_of(iface)
-        print("Mutter DisplayConfig: OK")
+        print(t("mutter_ok"))
         if crtc_gamma_readable(iface):
-            print("CRTC gamma: OK")
+            print(t("gamma_ok"))
         else:
-            print("CRTC gamma: no legible (sesión incompleta o sin pantallas)")
+            print(t("gamma_bad"))
             issues += 1
     except Exception as exc:
-        print(f"Mutter DisplayConfig: ERROR ({exc})")
+        print(tf("mutter_err", exc=exc))
         issues += 1
 
     for label, path, wanted in (
@@ -1553,76 +1689,82 @@ def cmd_doctor() -> int:
     ):
         exists = path.is_file()
         exec_line = _desktop_exec_line(path)
-        print(f"autostart {label}: {'presente' if exists else 'ausente'} ({path})")
+        print(
+            tf(
+                "autostart_present",
+                label=label,
+                state=t("present") if exists else t("absent"),
+                path=path,
+            )
+        )
         if wanted and not exists:
-            print(f"  ERROR: opción activa pero falta el .desktop")
+            print(t("autostart_missing"))
             issues += 1
         elif not wanted and exists:
-            print("  aviso: .desktop presente con opción desactivada")
+            print(t("autostart_stale"))
         if exists and exec_line:
             print(f"  Exec={exec_line}")
             # El Exec debería apuntar al wrapper actual o a un display-contrast en PATH.
             if "display-contrast" not in exec_line:
-                print("  ERROR: Exec no parece invocar display-contrast")
+                print(t("exec_bad"))
                 issues += 1
             elif wrapper.is_file() and str(wrapper) not in exec_line:
                 # Puede ser otro path válido (p. ej. /usr/bin vs ~/.local/bin)
                 first = exec_line.split()[0] if exec_line else ""
                 if first and not Path(first).is_file() and not shutil.which(first):
-                    print(f"  ERROR: Exec no resoluble: {first}")
+                    print(tf("exec_unresolved", first=first))
                     issues += 1
                 else:
-                    print("  aviso: Exec no coincide con resolve_wrapper() actual")
+                    print(t("exec_mismatch"))
 
     last = read_last_restore_log()
-    print(f"ultimo_restore: {last or '(sin registro)'}")
+    print(tf("last_restore_cli", last=last or t("no_log")))
     if last:
         parts = last.split(None, 2)
         if len(parts) >= 2 and parts[1] == "FAIL":
-            print("  aviso: el último restore registró fallo")
+            print(t("restore_fail"))
             issues += 1
 
+    yn = lambda flag: t("yes") if flag else t("no")
     mode = normalize_gammastep_mode(load_state().get("gammastep_mode"))
     print(
-        f"gammastep: modo={mode}  instalado={'si' if gammastep_installed() else 'no'}  "
-        f"corriendo={'si' if gammastep_running() else 'no'}  "
-        f"autostart={'si' if autostart_entry_enabled(GAMMASTEP_AUTOSTART) else 'no'}"
+        tf(
+            "gs_doctor",
+            mode=mode,
+            inst=yn(gammastep_installed()),
+            run=yn(gammastep_running()),
+            auto=yn(autostart_entry_enabled(GAMMASTEP_AUTOSTART)),
+        )
     )
     comps = list_color_competitors()
     if comps and mode == "together":
-        print(
-            "aviso: modo juntos; se compone contraste sobre la LUT de: "
-            + ", ".join(comps)
-        )
+        print(tf("together_warn", names=", ".join(comps)))
     elif comps:
-        print(
-            "aviso: otras apps de color en autostart pueden pisar el LUT: "
-            + ", ".join(comps)
-        )
+        print(tf("lut_warn", names=", ".join(comps)))
         issues += 1
     else:
-        print("competidores autostart: ninguno detectado")
+        print(t("no_competitors"))
 
     session = os.environ.get("XDG_SESSION_TYPE", "?")
     wayland = os.environ.get("WAYLAND_DISPLAY", "")
-    print(f"sesión: type={session} WAYLAND_DISPLAY={wayland or '(vacío)'}")
+    print(tf("session", type=session, wl=wayland or t("empty")))
     if session == "wayland" or wayland:
-        print("  OK (GNOME Wayland esperado)")
+        print(t("wayland_ok"))
     else:
-        print("  aviso: no parece Wayland; Mutter gamma puede no aplicar")
+        print(t("wayland_warn"))
 
     if issues:
-        print(f"doctor: {issues} problema(s)")
+        print(tf("doctor_issues", n=issues))
         return 1
-    print("doctor: OK")
+    print(t("doctor_ok"))
     return 0
 
 
 def cmd_preset(name: str) -> int:
     all_p = merged_presets()
     if name not in all_p:
-        print(f"Preset desconocido: {name}", file=sys.stderr)
-        print("Disponibles:", ", ".join(all_p), file=sys.stderr)
+        print(tf("unknown_preset", name=name), file=sys.stderr)
+        print(tf("available", names=", ".join(all_p)), file=sys.stderr)
         return 1
     p = all_p[name]
     st = load_state()
@@ -1644,8 +1786,8 @@ def cmd_preset(name: str) -> int:
         warmth=float(st.get("exp_warmth", 0.0)),
         shadows=float(st.get("exp_shadows", 0.0)),
     )
-    print(f"Aplicado y guardado: {p.get('label', name)} ({name})")
-    print("Se reaplicara en el proximo inicio de sesion.")
+    print(tf("preset_applied", label=preset_label(name, p), name=name))
+    print(t("preset_login"))
     return 0
 
 
@@ -1653,37 +1795,37 @@ def cmd_bright(spec: str) -> int:
     """spec: 40% | +5 | -5 | get  (porcentaje; +/- relativo)"""
     if spec in ("get", "status", "?"):
         bp = backlight_percent()
-        print(f"{bp:.0f}%" if bp is not None else "desconocido")
+        print(f"{bp:.0f}%" if bp is not None else t("unknown"))
         return 0 if bp is not None else 1
     try:
         if spec.endswith("%"):
             spec = spec[:-1]
         if spec.startswith("+"):
             if bump_backlight(float(spec[1:])) is None:
-                print("Error: no se pudo leer el backlight actual.", file=sys.stderr)
+                print(t("bl_read_fail"), file=sys.stderr)
                 return 1
         elif spec.startswith("-"):
             if bump_backlight(-float(spec[1:])) is None:
-                print("Error: no se pudo leer el backlight actual.", file=sys.stderr)
+                print(t("bl_read_fail"), file=sys.stderr)
                 return 1
         elif spec.endswith("-") and spec[:-1].replace(".", "", 1).isdigit():
             # compat brightnessctl "10%-"
             if bump_backlight(-float(spec[:-1])) is None:
-                print("Error: no se pudo leer el backlight actual.", file=sys.stderr)
+                print(t("bl_read_fail"), file=sys.stderr)
                 return 1
         else:
             set_backlight_percent(float(spec))
     except Exception as exc:
-        print(f"Error backlight: {exc}", file=sys.stderr)
+        print(tf("bl_error", exc=exc), file=sys.stderr)
         return 1
     bp = backlight_percent()
     st = load_state()
     if bp is not None:
         st["backlight_percent"] = round(bp, 1)
         save_state(st)
-        print(f"backlight={bp:.0f}% (guardado)")
+        print(tf("bl_saved", bp=bp))
         return 0
-    print("Error: backlight aplicado pero no se pudo leer el valor.", file=sys.stderr)
+    print(t("bl_unread"), file=sys.stderr)
     return 1
 
 
@@ -1694,7 +1836,7 @@ def cmd_preset_save(name: str | None) -> int:
         raw = next_auto_preset_name(customs)
     if raw in PRESETS:
         print(
-            f"«{raw}» es un preset de sistema; elegí otro nombre.",
+            tf("system_name", name=raw),
             file=sys.stderr,
         )
         return 1
@@ -1711,18 +1853,18 @@ def cmd_preset_save(name: str | None) -> int:
     save_custom_presets(customs)
     st["preset"] = raw
     save_state(st)
-    print(f"Preset personalizado guardado: {raw}")
+    print(tf("custom_saved", name=raw))
     return 0
 
 
 def cmd_preset_delete(name: str) -> int:
     customs = load_custom_presets()
     if name not in customs:
-        print(f"No existe preset personalizado «{name}»", file=sys.stderr)
+        print(tf("custom_missing", name=name), file=sys.stderr)
         return 1
     del customs[name]
     save_custom_presets(customs)
-    print(f"Eliminado: {name}")
+    print(tf("deleted", name=name))
     return 0
 
 
@@ -1732,21 +1874,21 @@ def cmd_tools(name: str | None) -> int:
             bin_name = meta["bin"]
             fb = meta.get("fallback")
             path = shutil.which(bin_name) or (fb and shutil.which(fb))
-            print(f"  {key:12}  {meta['label']}  [{path or 'no instalado'}]")
-        print("  bright       backlight Mutter (usar: display-contrast bright 45%)")
+            print(f"  {key:12}  {tool_label(key, meta)}  [{path or t('not_installed')}]")
+        print(t("bright_help"))
         return 0
     if name not in TOOLS:
-        print(f"Herramienta desconocida: {name}", file=sys.stderr)
+        print(tf("unknown_tool", name=name), file=sys.stderr)
         return 1
     meta = TOOLS[name]
     bin_path = shutil.which(meta["bin"])
     if not bin_path and meta.get("fallback"):
         bin_path = shutil.which(meta["fallback"])
     if not bin_path:
-        print(f"No encontrado: {meta['bin']}", file=sys.stderr)
+        print(tf("not_found", bin=meta["bin"]), file=sys.stderr)
         return 1
     subprocess.Popen([bin_path, *meta.get("args", [])], start_new_session=True)
-    print(f"Lanzado: {bin_path}")
+    print(tf("launched", path=bin_path))
     return 0
 
 
@@ -1756,7 +1898,7 @@ def cmd_persist(enabled: bool) -> int:
     st["persist"] = enabled
     save_state(st)
     ensure_session_hooks(st)
-    print(f"Aplicar configuración al inicio: {'activada' if enabled else 'desactivada'}")
+    print(tf("persist_state", state=t("enabled") if enabled else t("disabled")))
     return 0
 
 
@@ -2058,8 +2200,7 @@ def load_tray_indicator_backend():
     chosen = choose_tray_backend()
     if chosen is None:
         raise ImportError(
-            "No hay backend AppIndicator. Instalá "
-            "gir1.2-ayatanaappindicator3-0.1 o gir1.2-ayatanaappindicatorglib-2.0."
+            t("tray_import")
         )
     return chosen["kind"], chosen["module"]
 
@@ -2105,7 +2246,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
         gi.require_version("Gtk", "3.0")
         from gi.repository import Gtk, GLib, Gdk
     except Exception as exc:
-        print(f"GTK no disponible ({exc}). Usa: display-contrast preset …", file=sys.stderr)
+        print(tf("gtk_missing", exc=exc), file=sys.stderr)
         return 1
 
     GLib.set_prgname("display-contrast")
@@ -2229,12 +2370,9 @@ def cmd_ui(start_minimized: bool = False) -> int:
         return sc, box
 
     body_scroll, body = make_tab_scroll()
-    notebook.append_page(body_scroll, Gtk.Label(label="Ajustes"))
+    notebook.append_page(body_scroll, Gtk.Label(label=t("tab_adjust")))
 
-    intro = Gtk.Label(
-        label="Contraste = luz/oscuridad. Viveza = punch + magenta/verde.\n"
-        "Tinte = ámbar ↔ azul (otro eje). Guardar fija; Cancelar restaura."
-    )
+    intro = Gtk.Label(label=t("intro"))
     intro.set_line_wrap(True)
     intro.set_xalign(0)
     body.pack_start(intro, False, False, 0)
@@ -2247,17 +2385,22 @@ def cmd_ui(start_minimized: bool = False) -> int:
         bp = backlight_percent()
         bl = f"{bp:.0f}%" if bp is not None else "?"
         label = (
-            all_p[state["name"]]["label"]
+            preset_label(state["name"], all_p[state["name"]])
             if state["name"] in all_p
-            else "Personalizado"
+            else t("custom_preset")
         )
         status.set_markup(
-            f"<b>Vista previa:</b> {label}\n"
-            f"contraste={state['contrast']:.2f}  "
-            f"viveza={state['saturation']:.2f}  "
-            f"tinte={state['tint']:.2f}  "
-            f"gamma={state['gamma']:.2f}  "
-            f"brillo_sw={state['brightness']:.2f}  bl={bl}"
+            tf(
+                "preview_line",
+                preview=t("preview"),
+                label=label,
+                c=state["contrast"],
+                s=state["saturation"],
+                t=state["tint"],
+                g=state["gamma"],
+                b=state["brightness"],
+                bl=bl,
+            )
         )
 
     def apply_preview() -> None:
@@ -2317,7 +2460,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
         GLib.timeout_add(40, _run)
 
     # --- Presets ---
-    frame = Gtk.Frame(label="Presets")
+    frame = Gtk.Frame(label=t("frame_presets"))
     body.pack_start(frame, False, False, 0)
     preset_outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     preset_outer.set_border_width(8)
@@ -2373,7 +2516,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
             meta = all_p[key]
             tag = " ★" if meta.get("custom") else ""
             rb = Gtk.RadioButton.new_with_label_from_widget(
-                group, f"{meta.get('label', key)}{tag}"
+                group, f"{preset_label(key, meta)}{tag}"
             )
             radios[key] = rb
             radio_box.pack_start(rb, False, False, 0)
@@ -2432,7 +2575,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
 
     # placeholders filled after set_sliders exists — rebuild after sliders
     # --- Sliders ---
-    slider_frame = Gtk.Frame(label="Ajuste manual")
+    slider_frame = Gtk.Frame(label=t("frame_manual"))
     body.pack_start(slider_frame, False, False, 0)
     slider_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     slider_box.set_border_width(8)
@@ -2472,11 +2615,11 @@ def cmd_ui(start_minimized: bool = False) -> int:
         scales[key] = scale
         value_labels[key] = val_lab
 
-    make_slider("contrast", "Contraste", 0.50, 2.00, 0.01, state["contrast"])
-    make_slider("saturation", "Viveza", 0.00, 2.00, 0.01, state["saturation"])
-    make_slider("tint", "Tinte az↔ám", -1.00, 1.00, 0.01, state["tint"])
-    make_slider("gamma", "Gamma", 0.50, 2.00, 0.01, state["gamma"])
-    make_slider("brightness", "Brillo sw", -0.30, 0.30, 0.01, state["brightness"])
+    make_slider("contrast", t("slider_contrast"), 0.50, 2.00, 0.01, state["contrast"])
+    make_slider("saturation", t("slider_vibrance"), 0.00, 2.00, 0.01, state["saturation"])
+    make_slider("tint", t("slider_tint"), -1.00, 1.00, 0.01, state["tint"])
+    make_slider("gamma", t("slider_gamma"), 0.50, 2.00, 0.01, state["gamma"])
+    make_slider("brightness", t("slider_bright"), -0.30, 0.30, 0.01, state["brightness"])
 
     def set_sliders(
         contrast: float,
@@ -2537,16 +2680,16 @@ def cmd_ui(start_minimized: bool = False) -> int:
     preset_outer.pack_start(preset_btns, False, False, 0)
 
     def on_save_preset(_btn=None) -> None:
-        dialog = Gtk.Dialog(title="Guardar preset", transient_for=win, modal=True)
+        dialog = Gtk.Dialog(title=t("save_preset_title"), transient_for=win, modal=True)
         dialog.add_buttons(
-            "Cancelar", Gtk.ResponseType.CANCEL, "Guardar", Gtk.ResponseType.OK
+            t("cancel"), Gtk.ResponseType.CANCEL, t("save"), Gtk.ResponseType.OK
         )
         box = dialog.get_content_area()
         box.set_spacing(8)
         box.set_border_width(10)
         box.pack_start(
             Gtk.Label(
-                label="Nombre (vacío = 1, 2, 3…):",
+                label=t("preset_name_prompt"),
                 xalign=0,
             ),
             False,
@@ -2569,7 +2712,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
                 transient_for=win,
                 message_type=Gtk.MessageType.ERROR,
                 buttons=Gtk.ButtonsType.OK,
-                text=f"«{name}» es un preset de sistema.",
+                text=tf("system_preset", name=name),
             )
             err.run()
             err.destroy()
@@ -2616,7 +2759,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
                 transient_for=win,
                 message_type=Gtk.MessageType.INFO,
                 buttons=Gtk.ButtonsType.OK,
-                text="Seleccioná un preset personalizado (★) para eliminar.",
+                text=t("need_custom"),
             )
             err.run()
             err.destroy()
@@ -2625,7 +2768,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
             transient_for=win,
             message_type=Gtk.MessageType.QUESTION,
             buttons=Gtk.ButtonsType.OK_CANCEL,
-            text=f"¿Eliminar preset «{name}»?",
+            text=tf("confirm_delete", name=name),
         )
         resp = q.run()
         q.destroy()
@@ -2637,8 +2780,8 @@ def cmd_ui(start_minimized: bool = False) -> int:
         rebuild_radios("custom")
         update_status()
 
-    btn_save_preset = Gtk.Button(label="Guardar preset…")
-    btn_del_preset = Gtk.Button(label="Eliminar ★")
+    btn_save_preset = Gtk.Button(label=t("save_preset"))
+    btn_del_preset = Gtk.Button(label=t("delete_preset"))
     btn_save_preset.connect("clicked", on_save_preset)
     btn_del_preset.connect("clicked", on_delete_preset)
     preset_btns.pack_start(btn_save_preset, True, True, 0)
@@ -2733,11 +2876,10 @@ def cmd_ui(start_minimized: bool = False) -> int:
     refresh_bl_controls()
 
     exp_scroll, exp_box = make_tab_scroll()
-    notebook.append_page(exp_scroll, Gtk.Label(label="Experimentales"))
+    notebook.append_page(exp_scroll, Gtk.Label(label=t("tab_exp")))
 
     exp_intro = Gtk.Label(
-        label="Pruebas de pantalla: pueden resetear el LUT de Mutter. "
-        "Si algo falla, usá Cancelar o el preset Restablecer."
+        label=t("exp_intro")
     )
     exp_intro.set_line_wrap(True)
     exp_intro.set_xalign(0)
@@ -2747,18 +2889,18 @@ def cmd_ui(start_minimized: bool = False) -> int:
     exp_status.set_xalign(0)
     exp_box.pack_start(exp_status, False, False, 0)
 
-    nl_frame = Gtk.Frame(label="Luz nocturna (GNOME)")
+    nl_frame = Gtk.Frame(label=t("night_frame"))
     exp_box.pack_start(nl_frame, False, False, 0)
     nl_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     nl_box.set_border_width(8)
     nl_frame.add(nl_box)
-    nl_switch = Gtk.CheckButton(label="Activar luz nocturna")
+    nl_switch = Gtk.CheckButton(label=t("night_on"))
     nl_init = state["night_light"]
     nl_switch.set_active(isinstance(nl_init, int))
     nl_box.pack_start(nl_switch, False, False, 0)
     nl_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
     nl_box.pack_start(nl_row, False, False, 0)
-    nl_row.pack_start(Gtk.Label(label="Kelvin"), False, False, 0)
+    nl_row.pack_start(Gtk.Label(label=t("kelvin")), False, False, 0)
     nl_adj = Gtk.Adjustment(
         value=float(nl_init) if isinstance(nl_init, int) else 4000,
         lower=1700,
@@ -2788,7 +2930,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
     nl_switch.connect("toggled", lambda *_: on_nl_changed())
     nl_scale.connect("value-changed", lambda *_: on_nl_changed())
 
-    rgb_frame = Gtk.Frame(label="Ganancia RGB (gamma por canal)")
+    rgb_frame = Gtk.Frame(label=t("rgb_frame"))
     exp_box.pack_start(rgb_frame, False, False, 0)
     rgb_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
     rgb_box.set_border_width(8)
@@ -2824,9 +2966,9 @@ def cmd_ui(start_minimized: bool = False) -> int:
         rgb_box.pack_start(row, False, False, 0)
         rgb_scales[key] = scale
 
-    make_rgb_slider("rgb_r", "Rojo")
-    make_rgb_slider("rgb_g", "Verde")
-    make_rgb_slider("rgb_b", "Azul")
+    make_rgb_slider("rgb_r", t("red"))
+    make_rgb_slider("rgb_g", t("green"))
+    make_rgb_slider("rgb_b", t("blue"))
 
     def reset_rgb_gain(_btn=None) -> None:
         state["syncing"] = True
@@ -2838,18 +2980,17 @@ def cmd_ui(start_minimized: bool = False) -> int:
             state["syncing"] = False
         schedule_preview()
 
-    rgb_reset = Gtk.Button(label="Restablecer RGB (1.0)")
+    rgb_reset = Gtk.Button(label=t("rgb_reset"))
     rgb_reset.connect("clicked", reset_rgb_gain)
     rgb_box.pack_start(rgb_reset, False, False, 0)
 
-    tone_frame = Gtk.Frame(label="Curva experimental (LUT)")
+    tone_frame = Gtk.Frame(label=t("tone_frame"))
     exp_box.pack_start(tone_frame, False, False, 0)
     tone_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
     tone_box.set_border_width(8)
     tone_frame.add(tone_box)
     tone_hint = Gtk.Label(
-        label="Calidez: ámbar/azul suave sin tocar Luz nocturna de GNOME. "
-        "Sombras: levanta negros. Ambos se guardan con Guardar."
+        label=t("tone_hint")
     )
     tone_hint.set_line_wrap(True)
     tone_hint.set_xalign(0)
@@ -2891,8 +3032,8 @@ def cmd_ui(start_minimized: bool = False) -> int:
         tone_box.pack_start(row, False, False, 0)
         exp_scales[key] = scale
 
-    make_exp_slider("warmth", "Calidez", -1.0, 1.0, 0.01)
-    make_exp_slider("shadows", "Sombras", 0.0, 0.25, 0.01)
+    make_exp_slider("warmth", t("warmth"), -1.0, 1.0, 0.01)
+    make_exp_slider("shadows", t("shadows"), 0.0, 0.25, 0.01)
 
     def reset_tone_extras(_btn=None) -> None:
         state["syncing"] = True
@@ -2905,25 +3046,22 @@ def cmd_ui(start_minimized: bool = False) -> int:
             state["syncing"] = False
         schedule_preview()
 
-    tone_reset = Gtk.Button(label="Restablecer calidez / sombras")
+    tone_reset = Gtk.Button(label=t("tone_reset"))
     tone_reset.connect("clicked", reset_tone_extras)
     tone_box.pack_start(tone_reset, False, False, 0)
 
     def on_identity_lut(_btn=None) -> None:
         try:
             n = apply_identity_gamma()
-            exp_status.set_text(
-                f"LUT identidad aplicada en {n} CRTC(s). "
-                "Es temporal: cualquier preview o Guardar vuelve a tu curva."
-            )
+            exp_status.set_text(tf("identity_ok", n=n))
         except Exception as exc:
-            exp_status.set_text(f"No se pudo aplicar LUT identidad: {exc}")
+            exp_status.set_text(tf("identity_fail", exc=exc))
 
-    id_btn = Gtk.Button(label="LUT identidad (diagnóstico)")
+    id_btn = Gtk.Button(label=t("identity_btn"))
     id_btn.connect("clicked", on_identity_lut)
     exp_box.pack_start(id_btn, False, False, 0)
 
-    ctm_check = Gtk.CheckButton(label="Forzar matriz CTM (aunque el driver no la anuncie)")
+    ctm_check = Gtk.CheckButton(label=t("force_ctm"))
     ctm_check.set_active(state["force_ctm"])
     exp_box.pack_start(ctm_check, False, False, 0)
 
@@ -2933,23 +3071,23 @@ def cmd_ui(start_minimized: bool = False) -> int:
 
     ctm_check.connect("toggled", on_ctm_toggled)
 
-    mode_frame = Gtk.Frame(label="Resolución y frecuencia (Mutter)")
+    mode_frame = Gtk.Frame(label=t("mode_frame"))
     exp_box.pack_start(mode_frame, False, False, 0)
     mode_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     mode_box.set_border_width(8)
     mode_frame.add(mode_box)
-    persist_mode_check = Gtk.CheckButton(label="Guardar modo en GNOME (no solo temporal)")
+    persist_mode_check = Gtk.CheckButton(label=t("persist_mode"))
     persist_mode_check.set_active(False)
     mode_box.pack_start(persist_mode_check, False, False, 0)
 
     conn_combo = Gtk.ComboBoxText()
     rate_combo = Gtk.ComboBoxText()
     color_combo = Gtk.ComboBoxText()
-    mode_box.pack_start(Gtk.Label(label="Monitor", xalign=0), False, False, 0)
+    mode_box.pack_start(Gtk.Label(label=t("monitor"), xalign=0), False, False, 0)
     mode_box.pack_start(conn_combo, False, False, 0)
-    mode_box.pack_start(Gtk.Label(label="Modo (resolución @ Hz)", xalign=0), False, False, 0)
+    mode_box.pack_start(Gtk.Label(label=t("mode_hz"), xalign=0), False, False, 0)
     mode_box.pack_start(rate_combo, False, False, 0)
-    mode_box.pack_start(Gtk.Label(label="Modo de color", xalign=0), False, False, 0)
+    mode_box.pack_start(Gtk.Label(label=t("color_mode"), xalign=0), False, False, 0)
     mode_box.pack_start(color_combo, False, False, 0)
     connectors_cache: list[dict] = []
 
@@ -2961,7 +3099,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
         try:
             connectors_cache = list_display_connectors()
         except Exception as exc:
-            exp_status.set_text(f"No se pudo leer Mutter: {exc}")
+            exp_status.set_text(tf("mutter_read_fail", exc=exc))
             connectors_cache = []
             return
         for item in connectors_cache:
@@ -2990,7 +3128,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
         cur_cm = int(item.get("color_mode", 0))
         cm_i = 0
         for i, cm in enumerate(cms):
-            label = COLOR_MODE_LABELS.get(cm, f"Modo {cm}")
+            label = color_mode_label(cm)
             color_combo.append_text(f"{label} ({cm})")
             if cm == cur_cm:
                 cm_i = i
@@ -2998,9 +3136,9 @@ def cmd_ui(start_minimized: bool = False) -> int:
             color_combo.set_active(cm_i)
 
     conn_combo.connect("changed", on_connector_changed)
-    refresh_btn = Gtk.Button(label="Actualizar lista")
+    refresh_btn = Gtk.Button(label=t("refresh_list"))
     refresh_btn.connect("clicked", refresh_display_combos)
-    apply_mode_btn = Gtk.Button(label="Probar modo / frecuencia")
+    apply_mode_btn = Gtk.Button(label=t("try_mode"))
 
     def on_apply_mode(_btn=None) -> None:
         idx = conn_combo.get_active()
@@ -3020,12 +3158,12 @@ def cmd_ui(start_minimized: bool = False) -> int:
                 persistent=persist_mode_check.get_active(),
             )
             exp_status.set_text(
-                f"Aplicado {mode['width']}×{mode['height']} @ {mode['refresh']:.3f} Hz."
+                tf("mode_applied", w=mode["width"], h=mode["height"], hz=mode["refresh"])
             )
             GLib.timeout_add(400, lambda: (apply_preview(), False)[1])
             refresh_display_combos()
         except Exception as exc:
-            exp_status.set_text(f"Error al cambiar modo: {exc}")
+            exp_status.set_text(tf("mode_error", exc=exc))
 
     apply_mode_btn.connect("clicked", on_apply_mode)
     mode_btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -3034,7 +3172,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
     mode_box.pack_start(mode_btns, False, False, 0)
     GLib.idle_add(lambda: (refresh_display_combos(), False)[1])
 
-    tools_frame = Gtk.Frame(label="Herramientas externas")
+    tools_frame = Gtk.Frame(label=t("ext_tools"))
     exp_box.pack_start(tools_frame, False, False, 0)
     tools_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
     tools_box.set_homogeneous(True)
@@ -3050,24 +3188,23 @@ def cmd_ui(start_minimized: bool = False) -> int:
         b.connect("clicked", lambda _w, tid=tool_id: cmd_tools(tid))
         tools_box.pack_start(b, True, True, 0)
 
-    reap_btn = Gtk.Button(label="Reaplicar LUT ahora")
+    reap_btn = Gtk.Button(label=t("reapply_lut"))
     reap_btn.connect("clicked", lambda *_: apply_preview())
     exp_box.pack_start(reap_btn, False, False, 0)
 
     cfg_scroll, cfg_box = make_tab_scroll()
-    notebook.append_page(cfg_scroll, Gtk.Label(label="Configuración"))
+    notebook.append_page(cfg_scroll, Gtk.Label(label=t("tab_cfg")))
     cfg_intro = Gtk.Label(
-        label="Opciones independientes: podés aplicar el color al inicio "
-        "sin abrir el programa, o dejarlo en la bandeja."
+        label=t("cfg_intro")
     )
     cfg_intro.set_line_wrap(True)
     cfg_intro.set_xalign(0)
     cfg_box.pack_start(cfg_intro, False, False, 0)
 
-    chk_start = Gtk.CheckButton(label="Arrancar al inicio")
-    chk_apply = Gtk.CheckButton(label="Aplicar configuración al inicio")
-    chk_min = Gtk.CheckButton(label="Iniciar minimizado")
-    chk_tray = Gtk.CheckButton(label="Cerrar al systray")
+    chk_start = Gtk.CheckButton(label=t("start_login"))
+    chk_apply = Gtk.CheckButton(label=t("apply_login"))
+    chk_min = Gtk.CheckButton(label=t("start_min"))
+    chk_tray = Gtk.CheckButton(label=t("close_tray"))
     chk_start.set_active(bool(snapshot.get("start_on_login", True)))
     chk_apply.set_active(
         bool(snapshot.get("apply_on_login", snapshot.get("persist", True)))
@@ -3076,15 +3213,15 @@ def cmd_ui(start_minimized: bool = False) -> int:
     chk_tray.set_active(bool(snapshot.get("close_to_tray", True)))
     gammastep_combo = Gtk.ComboBoxText()
     for mode_id in GAMMASTEP_MODES:
-        gammastep_combo.append(mode_id, GAMMASTEP_MODE_LABELS[mode_id])
+        gammastep_combo.append(mode_id, gammastep_mode_label(mode_id))
     gammastep_combo.set_active_id(
         normalize_gammastep_mode(snapshot.get("gammastep_mode"))
     )
     for w, hint in (
-        (chk_start, "Abre este programa al iniciar sesión en Ubuntu."),
-        (chk_apply, "Reaplica contraste/gamma/viveza sin necesidad de abrir la ventana."),
-        (chk_min, "Si arranca al inicio, lo hace en la bandeja (hace falta systray)."),
-        (chk_tray, "La X oculta la ventana; el proceso sigue en segundo plano."),
+        (chk_start, t("hint_start")),
+        (chk_apply, t("hint_apply")),
+        (chk_min, t("hint_min")),
+        (chk_tray, t("hint_tray")),
     ):
         cfg_box.pack_start(w, False, False, 0)
         h = Gtk.Label(label=hint)
@@ -3096,10 +3233,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
     cfg_box.pack_start(Gtk.Label(label="Gammastep", xalign=0), False, False, 0)
     cfg_box.pack_start(gammastep_combo, False, False, 0)
     gammastep_hint = Gtk.Label(
-        label="Juntos: Gammastep pone la temperatura y display-contrast "
-        "compone contraste/viveza encima. Override: display-contrast manda "
-        "y frena Gammastep en esta sesión. Deshabilitar: apaga su autostart "
-        "y detiene el proceso."
+        label=t("gs_hint")
     )
     gammastep_hint.set_line_wrap(True)
     gammastep_hint.set_xalign(0)
@@ -3107,9 +3241,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
     cfg_box.pack_start(gammastep_hint, False, False, 0)
 
     cfg_note = Gtk.Label(
-        label="En GNOME la bandeja usa Ayatana AppIndicator con menú dbusmenu "
-        "(gir1.2-ayatanaappindicator3-0.1). El backend Glib queda de respaldo. "
-        "Si no ves el icono, instalá gir1.2-ayatanaappindicator3-0.1."
+        label=t("tray_note")
     )
     cfg_note.set_line_wrap(True)
     cfg_note.set_xalign(0)
@@ -3124,38 +3256,31 @@ def cmd_ui(start_minimized: bool = False) -> int:
     def refresh_cfg_status() -> None:
         wrapper = resolve_wrapper()
         lines = [
-            f"Wrapper: {wrapper}"
-            + (" (OK)" if wrapper.is_file() else " (NO ENCONTRADO)"),
-            f"Autostart restore: "
-            + (
-                f"sí — {_desktop_exec_line(AUTOSTART_RESTORE) or '?'}"
-                if AUTOSTART_RESTORE.is_file()
-                else "no"
-            ),
-            f"Autostart app: "
-            + (
-                f"sí — {_desktop_exec_line(AUTOSTART_APP) or '?'}"
-                if AUTOSTART_APP.is_file()
-                else "no"
-            ),
+            tf("wrapper_ok", path=wrapper)
+            if wrapper.is_file()
+            else tf("wrapper_missing_cfg", path=wrapper),
+            tf("autostart_restore_yes", exec=_desktop_exec_line(AUTOSTART_RESTORE) or "?")
+            if AUTOSTART_RESTORE.is_file()
+            else t("autostart_restore_no"),
+            tf("autostart_app_yes", exec=_desktop_exec_line(AUTOSTART_APP) or "?")
+            if AUTOSTART_APP.is_file()
+            else t("autostart_app_no"),
         ]
         last = read_last_restore_log()
-        lines.append(f"Último restore: {last or '(sin registro)'}")
+        lines.append(tf("last_restore", last=last or t("no_log")))
         mode = normalize_gammastep_mode(load_state().get("gammastep_mode"))
         lines.append(
-            f"Gammastep: {GAMMASTEP_MODE_LABELS.get(mode, mode)} · "
-            f"{'corriendo' if gammastep_running() else 'detenido'}"
+            tf(
+                "gs_status",
+                mode=gammastep_mode_label(mode),
+                run=t("running") if gammastep_running() else t("stopped"),
+            )
         )
         comps = list_color_competitors()
         if comps and mode == "together":
-            lines.append(
-                "Juntos: se compone contraste sobre " + ", ".join(comps)
-            )
+            lines.append(tf("together_over", names=", ".join(comps)))
         elif comps:
-            lines.append(
-                "Aviso: otras apps de color en autostart pueden pisar el LUT: "
-                + ", ".join(comps)
-            )
+            lines.append(tf("color_warn", names=", ".join(comps)))
         cfg_status.set_text("\n".join(lines))
 
     refresh_cfg_status()
@@ -3249,12 +3374,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
                 transient_for=win,
                 message_type=Gtk.MessageType.WARNING,
                 buttons=Gtk.ButtonsType.OK,
-                text=(
-                    "No hay systray (Ayatana AppIndicator).\n"
-                    "Instalá gir1.2-ayatanaappindicator3-0.1 "
-                    "o gir1.2-ayatanaappindicatorglib-2.0.\n"
-                    f"{exc}"
-                ),
+                text=tf("tray_missing", exc=exc),
             )
             err.run()
             err.destroy()
@@ -3265,7 +3385,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
             "preferences-color",
             AppInd.IndicatorCategory.APPLICATION_STATUS,
         )
-        ind.set_title("Contraste y color")
+        ind.set_title(t("tray_title"))
         ind.set_status(AppInd.IndicatorStatus.ACTIVE)
 
         if kind == "glib":
@@ -3273,9 +3393,9 @@ def cmd_ui(start_minimized: bool = False) -> int:
             from gi.repository import Gio
 
             menu = Gio.Menu()
-            menu.append("Mostrar ventana", "indicator.show")
-            menu.append("Guardar", "indicator.save")
-            menu.append("Salir", "indicator.quit")
+            menu.append(t("tray_show"), "indicator.show")
+            menu.append(t("save"), "indicator.save")
+            menu.append(t("quit"), "indicator.quit")
             actions = Gio.SimpleActionGroup()
             act_show = Gio.SimpleAction.new("show", None)
             act_save = Gio.SimpleAction.new("save", None)
@@ -3289,9 +3409,9 @@ def cmd_ui(start_minimized: bool = False) -> int:
             ind.set_menu(menu)
         else:
             menu = Gtk.Menu()
-            it_show = Gtk.MenuItem(label="Mostrar ventana")
-            it_save = Gtk.MenuItem(label="Guardar")
-            it_quit = Gtk.MenuItem(label="Salir")
+            it_show = Gtk.MenuItem(label=t("tray_show"))
+            it_save = Gtk.MenuItem(label=t("save"))
+            it_quit = Gtk.MenuItem(label=t("quit"))
             it_show.connect("activate", lambda *_: show_from_tray())
             it_save.connect("activate", lambda *_: on_save(quit_after=False))
             it_quit.connect("activate", lambda *_: quit_app(restore=False))
@@ -3394,7 +3514,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
         if live_bp is not None:
             snap_backlight = live_bp
         result["ok"] = True
-        save_notice.set_text("cambios guardados")
+        save_notice.set_text(t("changes_saved"))
         if tray_wanted():
             ensure_tray()
         # La ventana queda abierta para mostrar la confirmación.
@@ -3411,8 +3531,8 @@ def cmd_ui(start_minimized: bool = False) -> int:
         chk.connect("toggled", on_cfg_toggled)
     gammastep_combo.connect("changed", on_cfg_toggled)
 
-    btn_cancel = Gtk.Button(label="Cancelar")
-    btn_save = Gtk.Button(label="Guardar")
+    btn_cancel = Gtk.Button(label=t("cancel"))
+    btn_save = Gtk.Button(label=t("save"))
     btn_save.get_style_context().add_class("suggested-action")
     btn_cancel.connect("clicked", on_cancel)
     btn_save.connect("clicked", on_save)
@@ -3510,41 +3630,57 @@ def cmd_ui(start_minimized: bool = False) -> int:
     if result["ok"]:
         saved = state["name"] if state["name"] in merged_presets() else "custom"
         print(
-            f"Guardado: {saved} "
-            f"(c={state['contrast']:.2f} v={state['saturation']:.2f} "
-            f"t={state['tint']:.2f} g={state['gamma']:.2f} "
-            f"b={state['brightness']:.2f})"
+            tf(
+                "saved_line",
+                name=saved,
+                c=state["contrast"],
+                s=state["saturation"],
+                t=state["tint"],
+                g=state["gamma"],
+                b=state["brightness"],
+            )
         )
     else:
-        print("Cancelado: se restauro el estado anterior.")
+        print(t("saved_cancel"))
     return 0
 
 
 def main() -> int:
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument("--lang", default=None)
+    pre_args, _ = pre.parse_known_args()
+    if pre_args.lang:
+        set_language(pre_args.lang)
     parser = argparse.ArgumentParser(
         prog="display-contrast",
-        description="Contraste / color nativo via Mutter (GNOME Wayland)",
+        description=t("desc"),
     )
     parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
     )
+    parser.add_argument(
+        "--lang",
+        default="auto",
+        choices=["auto", "es", "en"],
+        help=t("lang"),
+    )
     sub = parser.add_subparsers(dest="cmd")
 
-    p_ui = sub.add_parser("ui", help="Dialogo GTK con vista previa en vivo")
+    p_ui = sub.add_parser("ui", help=t("ui"))
     p_ui.add_argument(
         "--minimized",
         action="store_true",
-        help="Iniciar en la bandeja (systray)",
+        help=t("minimized"),
     )
-    sub.add_parser("status", help="Mostrar estado guardado")
-    sub.add_parser("doctor", help="Diagnosticar Mutter, autostart y conflictos")
-    sub.add_parser("list", help="Listar presets")
-    sub.add_parser("restore", help="Reaplicar ajustes guardados (autostart)")
+    sub.add_parser("status", help=t("status"))
+    sub.add_parser("doctor", help=t("doctor"))
+    sub.add_parser("list", help=t("list"))
+    sub.add_parser("restore", help=t("restore"))
     p_gs = sub.add_parser(
         "gammastep",
-        help="Modo Gammastep: together | override | disable | status",
+        help=t("gammastep"),
     )
     p_gs.add_argument(
         "mode",
@@ -3552,20 +3688,20 @@ def main() -> int:
         default="status",
         choices=["together", "override", "disable", "status"],
     )
-    p_pre = sub.add_parser("preset", help="Aplicar preset y guardar")
-    p_pre.add_argument("name", help="Nombre de preset (sistema o personalizado)")
+    p_pre = sub.add_parser("preset", help=t("preset"))
+    p_pre.add_argument("name", help=t("preset_name"))
 
-    p_save = sub.add_parser("preset-save", help="Guardar preset personalizado")
+    p_save = sub.add_parser("preset-save", help=t("preset_save"))
     p_save.add_argument(
         "name",
         nargs="?",
         default="",
-        help="Nombre (omitir = 1, 2, 3…)",
+        help=t("preset_save_name"),
     )
-    p_del = sub.add_parser("preset-delete", help="Eliminar preset personalizado")
+    p_del = sub.add_parser("preset-delete", help=t("preset_delete"))
     p_del.add_argument("name")
 
-    p_set = sub.add_parser("set", help="Ajuste manual")
+    p_set = sub.add_parser("set", help=t("set"))
     p_set.add_argument("--contrast", type=float, default=None)
     p_set.add_argument("--gamma", type=float, default=None)
     p_set.add_argument("--brightness", type=float, default=None)
@@ -3574,13 +3710,13 @@ def main() -> int:
     p_set.add_argument(
         "--night-light",
         default=None,
-        help="off | kelvin (ej. 4000) | leave",
+        help=t("night_light"),
     )
 
-    p_br = sub.add_parser("bright", help="Backlight via Mutter")
-    p_br.add_argument("spec", help="ej. 40 | +10 | -10 | get")
+    p_br = sub.add_parser("bright", help=t("bright"))
+    p_br.add_argument("spec", help=t("bright_spec"))
 
-    p_tools = sub.add_parser("tools", help="Lanzar herramientas externas")
+    p_tools = sub.add_parser("tools", help=t("tools"))
     p_tools.add_argument(
         "name",
         nargs="?",
@@ -3588,10 +3724,11 @@ def main() -> int:
         help="gcm | gcm-prefs | gammastep | nvidia | list",
     )
 
-    p_pers = sub.add_parser("persist", help="Activar/desactivar restore al inicio")
+    p_pers = sub.add_parser("persist", help=t("persist"))
     p_pers.add_argument("mode", choices=["on", "off"])
 
     args = parser.parse_args()
+    set_language(getattr(args, "lang", "auto"))
     if args.cmd is None:
         parser.print_help()
         return 0
@@ -3604,16 +3741,16 @@ def main() -> int:
     if args.cmd == "doctor":
         return cmd_doctor()
     if args.cmd == "list":
-        print("Sistema:")
+        print(t("system"))
         for k, v in PRESETS.items():
-            print(f"  {k:12}  {v['label']}")
+            print(f"  {k:12}  {preset_label(k, v)}")
         customs = load_custom_presets()
         if customs:
-            print("Personalizados:")
+            print(t("custom"))
             for k, v in customs.items():
                 print(f"  {k:12}  {v.get('label', k)}")
         else:
-            print("Personalizados: (ninguno)")
+            print(t("custom_none"))
         return 0
     if args.cmd == "restore":
         return cmd_restore()
@@ -3621,18 +3758,20 @@ def main() -> int:
         st = load_state()
         if args.mode == "status":
             mode = normalize_gammastep_mode(st.get("gammastep_mode"))
-            print(f"modo={mode}")
-            print(f"instalado={'si' if gammastep_installed() else 'no'}")
-            print(f"corriendo={'si' if gammastep_running() else 'no'}")
+            print(tf("gs_mode", mode=mode))
+            print(tf("gs_installed", v=t("yes") if gammastep_installed() else t("no")))
+            print(tf("gs_running", v=t("yes") if gammastep_running() else t("no")))
             print(
-                "autostart="
-                + ("si" if autostart_entry_enabled(GAMMASTEP_AUTOSTART) else "no")
+                tf(
+                    "gs_autostart",
+                    v=t("yes") if autostart_entry_enabled(GAMMASTEP_AUTOSTART) else t("no"),
+                )
             )
             return 0
         st["gammastep_mode"] = args.mode
         save_state(st)
         enforce_gammastep_policy(args.mode)
-        print(f"Gammastep: modo {args.mode}")
+        print(tf("gs_set", mode=args.mode))
         return 0
     if args.cmd == "preset":
         return cmd_preset(args.name)
@@ -3649,7 +3788,9 @@ def main() -> int:
     if args.cmd == "set":
         st = load_state()
         contrast = args.contrast if args.contrast is not None else float(st["contrast"])
-        gamma = args.gamma if args.gamma is not None else float(st["gamma"])
+        gamma = clamp_gamma(
+            args.gamma if args.gamma is not None else float(st["gamma"])
+        )
         brightness = (
             args.brightness if args.brightness is not None else float(st["brightness"])
         )
@@ -3664,7 +3805,11 @@ def main() -> int:
             elif args.night_light in ("off", "false", "0"):
                 nl = False
             else:
-                nl = int(args.night_light)
+                try:
+                    nl = int(args.night_light)
+                except ValueError:
+                    print(tf("night_light_bad", value=args.night_light), file=sys.stderr)
+                    return 2
         apply(
             contrast,
             gamma,
@@ -3676,8 +3821,14 @@ def main() -> int:
             persist=True,
         )
         print(
-            f"OK y guardado contraste={contrast} gamma={gamma} "
-            f"brillo_sw={brightness} viveza={saturation} tinte={tint}"
+            tf(
+                "set_ok",
+                c=contrast,
+                g=gamma,
+                b=brightness,
+                s=saturation,
+                t=tint,
+            )
         )
         return 0
     return 1

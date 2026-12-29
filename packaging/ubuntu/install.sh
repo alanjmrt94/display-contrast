@@ -85,6 +85,9 @@ install_all() {
 
   install -m 755 "$wrapper" "${BIN_DEST}"
   install -m 644 "$py" "${SHARE_APP}/display-contrast.py"
+  if [[ -f "${ROOT}/i18n.py" ]]; then
+    install -m 644 "${ROOT}/i18n.py" "${SHARE_APP}/i18n.py"
+  fi
   if [[ -f "$ver" ]]; then
     install -m 644 "$ver" "${SHARE_APP}/VERSION"
   fi
@@ -97,7 +100,7 @@ install_all() {
     echo "Name[en]=Display Contrast"
     echo "Comment=Ajuste nativo de contraste y color (GNOME Mutter)"
     echo "Comment[en]=Native contrast and color adjustment (GNOME Mutter)"
-    echo "Exec=${BIN_DEST}"
+    echo "Exec=\"${BIN_DEST}\""
     echo "Icon=preferences-color"
     echo "Terminal=false"
     echo "Categories=Settings;DesktopSettings;"
@@ -113,7 +116,7 @@ install_all() {
       echo "Type=Application"
       echo "Name=Contraste y color"
       echo "Comment=Abre el ajuste de contraste"
-      echo "Exec=${BIN_DEST}"
+      echo "Exec=\"${BIN_DEST}\""
       echo "Icon=preferences-color"
       echo "Terminal=false"
       echo "X-GNOME-Autostart-enabled=true"

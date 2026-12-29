@@ -24,14 +24,37 @@ do
   fi
 done
 
+detect_ui_lang() {
+  local pref="${UI_LANG:-${DISPLAY_CONTRAST_LANG:-auto}}"
+  local raw part loc=""
+  case "$pref" in
+    es|en) printf '%s\n' "$pref"; return 0 ;;
+  esac
+  for raw in "${LANGUAGE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
+    part="${raw%%:*}"
+    part="${part%%.*}"
+    part="${part%%_*}"
+    part="${part,,}"
+    if [[ -n "$part" && "$part" != "c" && "$part" != "posix" ]]; then
+      loc="$part"
+      break
+    fi
+  done
+  [[ "$loc" == "es" ]] && printf 'es\n' || printf 'en\n'
+}
+
 if [[ -z "$PY" ]]; then
-  echo "Error: no se encuentra display-contrast.py" >&2
+  if [[ "$(detect_ui_lang)" == "es" ]]; then
+    echo "Error: no se encuentra display-contrast.py" >&2
+  else
+    echo "Error: display-contrast.py not found" >&2
+  fi
   exit 1
 fi
 
 # Evitar Gdk-CRITICAL de appmenu-gtk-module en Wayland (GNOME no usa global menu).
 if [[ -n "${GTK_MODULES:-}" ]]; then
-  GTK_MODULES="$(printf '%s' "$GTK_MODULES" | tr ':' '\n' | grep -Ev '^(appmenu-gtk-module|unity-gtk-module)$' | paste -sd: -)"
+  GTK_MODULES="$(printf '%s' "$GTK_MODULES" | tr ':' '\n' | grep -Ev '^(appmenu-gtk-module|unity-gtk-module)$' | paste -sd: - || true)"
   export GTK_MODULES
 fi
 
@@ -41,7 +64,11 @@ if [[ $# -eq 0 ]]; then
   fi
   python3 "$PY" list
   echo
-  echo "Ejemplos: display-contrast preset contrast | bright 45% | tools gcm | ui"
+  if [[ "$(detect_ui_lang)" == "es" ]]; then
+    echo "Ejemplos: display-contrast preset contrast | bright 45% | tools gcm | ui"
+  else
+    echo "Examples: display-contrast preset contrast | bright 45% | tools gcm | ui"
+  fi
   exit 0
 fi
 

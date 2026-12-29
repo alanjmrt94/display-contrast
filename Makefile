@@ -18,7 +18,7 @@ PARENT_DIR = ..
 AUTOSTART ?= 0
 
 # Series publicables en Launchpad PPA (plucky/questing obsolete para upload).
-PPA_SERIES ?= focal jammy noble resolute
+PPA_SERIES ?= focal jammy noble resolute stonking
 
 .PHONY: help all clean clean-build install uninstall test \
 	deb deb-src sign upload ppa-release ppa-series ppa-series-upload \
@@ -36,8 +36,12 @@ help:
 all: check
 
 check:
-	python3 -m py_compile display-contrast.py
+	python3 -m py_compile display-contrast.py i18n.py
 	./display-contrast --help >/dev/null
+	UI_LANG=en ./display-contrast --help | grep -q 'Native contrast'
+	UI_LANG=es ./display-contrast --help | grep -q 'Contraste / color'
+	UI_LANG=en ./display-contrast --lang en --help | grep -q 'Native contrast'
+	UI_LANG=es ./display-contrast --lang es --help | grep -q 'Contraste / color'
 	./display-contrast --version
 
 install:
@@ -60,6 +64,7 @@ install-system:
 	install -d $(DESTDIR)$(PREFIX)/share/doc/$(PACKAGE_NAME)
 	install -m 755 display-contrast $(DESTDIR)$(PREFIX)/bin/display-contrast
 	install -m 644 display-contrast.py $(DESTDIR)$(PREFIX)/share/display-contrast/display-contrast.py
+	install -m 644 i18n.py $(DESTDIR)$(PREFIX)/share/display-contrast/i18n.py
 	install -m 644 VERSION $(DESTDIR)$(PREFIX)/share/display-contrast/VERSION
 	install -m 644 packaging/desktop/display-contrast.desktop \
 		$(DESTDIR)$(PREFIX)/share/applications/display-contrast.desktop
