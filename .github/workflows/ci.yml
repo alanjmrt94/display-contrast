@@ -6,11 +6,16 @@ on:
   pull_request:
     branches: [main, master]
 
+permissions:
+  contents: read
+
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
       - name: Install system deps
         run: |
@@ -18,7 +23,7 @@ jobs:
           sudo apt-get install -y python3 python3-dbus python3-gi gir1.2-gtk-3.0
 
       - name: Syntax check
-        run: python3 -m py_compile display-contrast.py
+        run: python3 -m py_compile display-contrast.py i18n.py
 
       - name: CLI smoke
         run: |
@@ -26,6 +31,17 @@ jobs:
           ./display-contrast --help
           ./display-contrast --version
           ./display-contrast list
+          UI_LANG=en ./display-contrast --help | grep -q 'Native contrast'
+          UI_LANG=es ./display-contrast --help | grep -q 'Contraste / color'
+
+      - name: Invalid night-light is rejected
+        run: |
+          set +e
+          ./display-contrast --lang en set --night-light nope >/tmp/nl.out 2>/tmp/nl.err
+          status=$?
+          set -e
+          test "$status" -eq 2
+          grep -q 'Invalid --night-light' /tmp/nl.err
 
       - name: Sanitized docs (no local path leaks)
         run: |
@@ -36,5 +52,5 @@ jobs:
       - name: Ruff (non-blocking)
         continue-on-error: true
         run: |
-          pip install ruff
-          ruff check display-contrast.py
+          pip install 'ruff==0.6.9'
+          ruff check display-contrast.py i18n.py
