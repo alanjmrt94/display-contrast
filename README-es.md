@@ -6,7 +6,7 @@ Ajuste nativo de **contraste / gamma / viveza / tinte** para **GNOME en Wayland*
 
 Código fuente público del paquete Ubuntu del PPA `display-contrast`.
 
-**Versión:** 0.7.6 — UI en español e inglés, autostart más seguro, `pkill -x` de Gammastep, validación de luz nocturna, serie PPA `stonking` y CI más estricto.
+**Versión:** 0.7.8 — Motor en paquete Python, tests de LUT, man pages; al actualizar el `.deb` se relanza la UI si ya estaba abierta.
 
 ## Características
 
@@ -80,7 +80,7 @@ make check
 make help
 ```
 
-GitHub Actions: sintaxis, smoke CLI (`--help` / `--version` / `list`) y sanitizado de docs por fugas de rutas locales en archivos versionados.
+GitHub Actions: sintaxis, tests unitarios, smoke CLI (`--help` / `--version` / `list`) y sanitizado de docs por fugas de rutas locales en archivos versionados.
 
 Identificadores de código en inglés; UI y docs de producto en español.
 

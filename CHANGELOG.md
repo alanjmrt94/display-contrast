@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.7.8] - 2026-12-29
+
+### Changed
+
+- El motor pasa a vivir en el paquete `display_contrast/` (`cli`, `ui`, `mutter`, `state`, `tone`, `session`, `tray`). `display-contrast.py` queda como entrada.
+- Man pages en inglés y español (`display-contrast.1`).
+
+### Added
+
+- Tests de `tone_map` / `clamp_gamma` (gamma 0 y negativo) y `apply` con Mutter mockeado.
+
+## [0.7.7] - 2026-12-29
+
+### Changed
+
+- Al actualizar o reinstalar el `.deb`, si la UI de sistema ya estaba abierta se cierra y se relanza como el usuario de la sesión (también si `apt` corrió con `sudo`).
+- Al desinstalar el paquete se cierra esa UI de sistema.
+
 ## [0.7.6] - 2026-12-28
 
 ### Changed

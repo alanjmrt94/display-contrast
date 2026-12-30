@@ -1,3 +1,17 @@
+display-contrast (0.7.8-1) resolute; urgency=medium
+
+  * Split the engine into the display_contrast package.
+  * Add tone/LUT unit tests with a mocked Mutter apply path.
+  * Install English and Spanish man pages.
+
+ -- alanjmrt94 <alanjmartinez94@gmail.com>  Tue, 29 Dec 2026 23:26:49 -0300
+
+display-contrast (0.7.7-1) resolute; urgency=medium
+
+  * Restart the running session UI after apt upgrade, as the logged-in user.
+
+ -- alanjmrt94 <alanjmartinez94@gmail.com>  Tue, 29 Dec 2026 23:06:34 -0300
+
 display-contrast (0.7.6-1) resolute; urgency=medium
 
   * Document LicenseRef-alanjmrt94-NDNS next to the PyPI classifier.

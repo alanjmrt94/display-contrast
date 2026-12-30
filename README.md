@@ -6,7 +6,7 @@ Native **contrast / gamma / vivacity / tint** adjustment for **GNOME on Wayland*
 
 Public source for the Ubuntu PPA package `display-contrast`.
 
-**Version:** 0.7.6 — UI in Spanish and English, safer autostart, Gammastep `pkill -x`, night-light validation, PPA series `stonking`, and tighter CI.
+**Version:** 0.7.8 — Engine split into a Python package, LUT tests, man pages; package upgrades relaunch the UI if it was already running.
 
 ## Features
 
@@ -80,7 +80,7 @@ make check
 make help
 ```
 
-GitHub Actions runs syntax check, CLI smoke (`--help` / `--version` / `list`), and a docs sanitizer for local path leaks in tracked files.
+GitHub Actions runs syntax check, unit tests, CLI smoke (`--help` / `--version` / `list`), and a docs sanitizer for local path leaks in tracked files.
 
 Code identifiers are in English; UI strings and product docs are in Spanish (this README is English; see `README-es.md`).
 
