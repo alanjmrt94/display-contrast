@@ -1,0 +1,97 @@
+.TH DISPLAY-CONTRAST 1 "December 2026" "display-contrast 0.7.8" "User Commands"
+.SH NAME
+display-contrast \- native contrast and color adjustment for GNOME Wayland
+.SH SYNOPSIS
+.B display-contrast
+[\fB\-\-lang\fR \fIauto|es|en\fR]
+[\fIcommand\fR [\fIargs\fR]]
+.SH DESCRIPTION
+.B display-contrast
+adjusts contrast, gamma, vibrance and tint on GNOME Wayland through
+Mutter
+.BR DisplayConfig
+(CRTC gamma LUTs and optional CTM).
+Without arguments it opens the GTK dialog when a graphical session is
+available; otherwise it lists presets.
+.SH COMMANDS
+.TP
+.B ui
+GTK dialog with live preview. Use
+.B \-\-minimized
+to start in the tray.
+.TP
+.B status
+Show saved state.
+.TP
+.B doctor
+Diagnose Mutter, autostart hooks and color conflicts.
+.TP
+.B list
+List presets.
+.TP
+.B restore
+Reapply saved settings (used by login autostart).
+.TP
+.B gammastep
+[\fItogether|override|disable|status\fR]
+Gammastep coexistence mode.
+.TP
+.B preset
+.I name
+Apply a preset and save.
+.TP
+.B preset\-save
+[\fIname\fR]
+Save a custom preset.
+.TP
+.B preset\-delete
+.I name
+Delete a custom preset.
+.TP
+.B set
+Manual adjustment
+(\fB\-\-contrast\fR, \fB\-\-gamma\fR, \fB\-\-brightness\fR,
+\fB\-\-saturation\fR, \fB\-\-tint\fR, \fB\-\-night\-light\fR).
+.TP
+.B bright
+.I spec
+Backlight via Mutter (for example
+.BR 45% ).
+.TP
+.B tools
+[\fIgcm|gcm\-prefs|gammastep|nvidia|list\fR]
+Launch external tools.
+.TP
+.B persist
+.I on|off
+Enable or disable restore at login.
+.SH OPTIONS
+.TP
+.B \-h, \-\-help
+Show help.
+.TP
+.B \-\-version
+Show version.
+.TP
+.B \-\-lang auto|es|en
+Interface language. Default
+.BR auto .
+Environment:
+.BR UI_LANG ,
+.BR DISPLAY_CONTRAST_LANG .
+.SH FILES
+.TP
+.I ~/.config/display\-contrast.json
+Saved values and session options.
+.TP
+.I ~/.config/display\-contrast\-presets.json
+Custom presets.
+.TP
+.I ~/.config/autostart/display\-contrast\-restore.desktop
+Reapply LUT at login.
+.TP
+.I ~/.config/autostart/display\-contrast.desktop
+Open the UI at login.
+.SH SEE ALSO
+Project documentation in
+.I /usr/share/doc/display\-contrast/ .

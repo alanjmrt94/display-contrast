@@ -1,0 +1,97 @@
+.TH DISPLAY-CONTRAST 1 "Diciembre 2026" "display-contrast 0.7.8" "Órdenes de usuario"
+.SH NOMBRE
+display-contrast \- ajuste nativo de contraste y color en GNOME Wayland
+.SH SINOPSIS
+.B display-contrast
+[\fB\-\-lang\fR \fIauto|es|en\fR]
+[\fIorden\fR [\fIargs\fR]]
+.SH DESCRIPCIÓN
+.B display-contrast
+ajusta contraste, gamma, viveza y tinte en GNOME Wayland mediante
+Mutter
+.BR DisplayConfig
+(LUT de gamma por CRTC y CTM opcional).
+Sin argumentos abre el diálogo GTK si hay sesión gráfica; si no, lista
+los presets.
+.SH ÓRDENES
+.TP
+.B ui
+Diálogo GTK con vista previa. Con
+.B \-\-minimized
+arranca en la bandeja.
+.TP
+.B status
+Muestra el estado guardado.
+.TP
+.B doctor
+Diagnostica Mutter, autostart y conflictos de color.
+.TP
+.B list
+Lista presets.
+.TP
+.B restore
+Reaplica los ajustes guardados (autostart de inicio de sesión).
+.TP
+.B gammastep
+[\fItogether|override|disable|status\fR]
+Modo de convivencia con Gammastep.
+.TP
+.B preset
+.I nombre
+Aplica un preset y guarda.
+.TP
+.B preset\-save
+[\fInombre\fR]
+Guarda un preset personalizado.
+.TP
+.B preset\-delete
+.I nombre
+Borra un preset personalizado.
+.TP
+.B set
+Ajuste manual
+(\fB\-\-contrast\fR, \fB\-\-gamma\fR, \fB\-\-brightness\fR,
+\fB\-\-saturation\fR, \fB\-\-tint\fR, \fB\-\-night\-light\fR).
+.TP
+.B bright
+.I spec
+Backlight vía Mutter (por ejemplo
+.BR 45% ).
+.TP
+.B tools
+[\fIgcm|gcm\-prefs|gammastep|nvidia|list\fR]
+Lanza herramientas externas.
+.TP
+.B persist
+.I on|off
+Activa o desactiva el restore al iniciar sesión.
+.SH OPCIONES
+.TP
+.B \-h, \-\-help
+Muestra la ayuda.
+.TP
+.B \-\-version
+Muestra la versión.
+.TP
+.B \-\-lang auto|es|en
+Idioma de la interfaz. Default
+.BR auto .
+Entorno:
+.BR UI_LANG ,
+.BR DISPLAY_CONTRAST_LANG .
+.SH ARCHIVOS
+.TP
+.I ~/.config/display\-contrast.json
+Valores guardados y opciones de sesión.
+.TP
+.I ~/.config/display\-contrast\-presets.json
+Presets personalizados.
+.TP
+.I ~/.config/autostart/display\-contrast\-restore.desktop
+Reaplicar LUT al login.
+.TP
+.I ~/.config/autostart/display\-contrast.desktop
+Abrir la UI al login.
+.SH VÉASE TAMBIÉN
+Documentación del proyecto en
+.I /usr/share/doc/display\-contrast/ .
