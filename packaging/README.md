@@ -36,6 +36,8 @@ Variables útiles:
 | `SHARED_KEYS` | (vacío) — opcional: dir local del mantenedor con `launchpad/ubuntu-tools.env` |
 | `PPA_SERIES` | `focal jammy noble resolute stonking` |
 
+Al `configure`, el `.deb` relanza la UI de sistema si ya estaba abierta (como el usuario de la sesión, no como root).
+
 Build-Depends del paquete: `debhelper-compat (= 12)`, `make`, `python3`, `python3-dbus`.
 Compat 13 no está en el archivo de Focal; el chroot de Launchpad no trae `python3` si no se declara, y `--help` importa D-Bus.
 

@@ -45,7 +45,7 @@ sudo apt install display-contrast
 ```
 
 Build local de fuente/firma (sin `dput` salvo pedido explícito): ver [`packaging/README.md`](../packaging/README.md).
-El paquete 0.7.6 declara `python3` y `python3-dbus` en Build-Depends y usa `debhelper-compat` 12 para que Focal pueda construir en el PPA. Las series de upload incluyen `stonking`.
+El paquete 0.7.8 declara `python3` y `python3-dbus` en Build-Depends y usa `debhelper-compat` 12 para que Focal pueda construir en el PPA. Las series de upload incluyen `stonking`. Instala man pages en inglés y español.
 
 ## Sesión GNOME
 
@@ -56,6 +56,7 @@ El paquete 0.7.6 declara `python3` y `python3-dbus` en Build-Depends y usa `debh
 - En GNOME la bandeja necesita Ayatana AppIndicator GTK3 (`gir1.2-ayatanaappindicator3-0.1`).
 - La primera apertura respeta «Iniciar minimizado». Si la app ya está en la bandeja, volver a abrirla muestra la ventana.
 - Al reinstalar o subir de versión se reinstalan los presets de fábrica. Los personalizados y las opciones de sesión se conservan.
+- Si actualizás o reinstalás el `.deb` (`sudo apt install` / `upgrade`) y la app ya estaba abierta, el paquete la cierra y la vuelve a abrir en tu sesión, con el mismo modo (ventana o bandeja). `apt` corre como root; la UI sigue siendo de tu usuario. Si no estaba abierta, no se lanza sola.
 
 ## Gammastep
 

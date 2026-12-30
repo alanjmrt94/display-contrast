@@ -1,0 +1,17 @@
+#!/bin/sh
+# Relanza la UI si ya estaba abierta: el proceso viejo sigue con el código
+# anterior hasta que se reinicia, aunque apt haya reemplazado los archivos.
+set -e
+
+case "$1" in
+  configure)
+    helper=/usr/share/display-contrast/restart-running-ui
+    if [ -x "$helper" ]; then
+      "$helper" || true
+    fi
+    ;;
+esac
+
+#DEBHELPER#
+
+exit 0

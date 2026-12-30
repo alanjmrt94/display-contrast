@@ -1,0 +1,17 @@
+#!/bin/sh
+# Al quitar el paquete, cierra la UI de sistema para no dejar un proceso
+# huérfano. En upgrade no se detiene acá: el postinst nuevo la relanza.
+set -e
+
+case "$1" in
+  remove|deconfigure)
+    helper=/usr/share/display-contrast/restart-running-ui
+    if [ -x "$helper" ]; then
+      "$helper" --stop-only || true
+    fi
+    ;;
+esac
+
+#DEBHELPER#
+
+exit 0

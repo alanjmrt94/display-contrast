@@ -1,0 +1,333 @@
+#!/usr/bin/env bash
+# Relanza (o detiene) la UI de sistema si ya estaba en ejecución.
+# Pensado para maintainer scripts de dpkg: corre como root y reabre la app
+# como el usuario dueño del proceso, con el entorno de su sesión gráfica.
+#
+# Uso:
+#   restart-running-ui              # detectar, cerrar y relanzar
+#   restart-running-ui --dry-run    # solo listar instancias
+#   restart-running-ui --stop-only  # cerrar sin relanzar (prerm remove)
+set -euo pipefail
+
+DRY_RUN=0
+STOP_ONLY=0
+SYSTEM_PY_A="/usr/share/display-contrast/display-contrast.py"
+SYSTEM_PY_B="/usr/bin/../share/display-contrast/display-contrast.py"
+WRAPPER="/usr/bin/display-contrast"
+
+usage() {
+  cat <<'EOF'
+Uso: restart-running-ui [--dry-run] [--stop-only]
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run) DRY_RUN=1; shift ;;
+    --stop-only) STOP_ONLY=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *)
+      echo "opción desconocida: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+log() {
+  printf 'display-contrast: %s\n' "$*" >&2
+}
+
+# Devuelve 0 si el cmdline es la UI GTK del paquete de sistema.
+is_system_ui_cmdline() {
+  local -a args=("$@")
+  local i script="" saw_ui=0
+  [[ ${#args[@]} -ge 2 ]] || return 1
+  for ((i = 0; i < ${#args[@]}; i++)); do
+    case "${args[$i]}" in
+      "$SYSTEM_PY_A"|"$SYSTEM_PY_B")
+        script="${args[$i]}"
+        ;;
+    esac
+  done
+  [[ -n "$script" ]] || return 1
+  for ((i = 0; i < ${#args[@]}; i++)); do
+    if [[ "${args[$i]}" == "ui" ]]; then
+      saw_ui=1
+      break
+    fi
+  done
+  [[ "$saw_ui" -eq 1 ]]
+}
+
+cmdline_has_minimized() {
+  local arg
+  for arg in "$@"; do
+    [[ "$arg" == "--minimized" ]] && return 0
+  done
+  return 1
+}
+
+read_proc_cmdline() {
+  local pid="$1"
+  local -n _out="$2"
+  _out=()
+  [[ -r "/proc/${pid}/cmdline" ]] || return 1
+  mapfile -d '' -t _out < "/proc/${pid}/cmdline" || return 1
+  # cmdline termina en NUL; descartar el token vacío final.
+  if [[ ${#_out[@]} -gt 0 && -z "${_out[-1]}" ]]; then
+    unset '_out[-1]'
+  fi
+  [[ ${#_out[@]} -gt 0 ]]
+}
+
+env_from_pid() {
+  local pid="$1"
+  local key="$2"
+  local line
+  [[ -r "/proc/${pid}/environ" ]] || return 1
+  while IFS= read -r -d '' line; do
+    case "$line" in
+      "${key}="*)
+        printf '%s\n' "${line#*=}"
+        return 0
+        ;;
+    esac
+  done < "/proc/${pid}/environ"
+  return 1
+}
+
+pid_uid() {
+  local pid="$1"
+  awk '/^Uid:/ { print $2; exit }' "/proc/${pid}/status" 2>/dev/null || true
+}
+
+wait_pid_exit() {
+  local pid="$1"
+  local n
+  for n in $(seq 1 25); do
+    if ! kill -0 "$pid" 2>/dev/null; then
+      return 0
+    fi
+    sleep 0.1
+  done
+  return 1
+}
+
+stop_pid() {
+  local pid="$1"
+  if ! kill -0 "$pid" 2>/dev/null; then
+    return 0
+  fi
+  kill -TERM "$pid" 2>/dev/null || true
+  if wait_pid_exit "$pid"; then
+    return 0
+  fi
+  kill -KILL "$pid" 2>/dev/null || true
+  wait_pid_exit "$pid" || true
+}
+
+launch_ui() {
+  local user="$1"
+  local uid="$2"
+  local home="$3"
+  local minimized="$4"
+  local wayland="$5"
+  local display="$6"
+  local runtime="$7"
+  local dbus="$8"
+  local lang="$9"
+  local language="${10}"
+  local lc_all="${11}"
+  local lc_messages="${12}"
+  local session_type="${13}"
+  local current_desktop="${14}"
+  local session_desktop="${15}"
+  local xauthority="${16}"
+  local gdk_backend="${17}"
+
+  local -a cmd=("$WRAPPER" ui)
+  if [[ "$minimized" -eq 1 ]]; then
+    cmd+=(--minimized)
+  fi
+
+  local -a env_args=(
+    "HOME=${home}"
+    "USER=${user}"
+    "LOGNAME=${user}"
+    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    "XDG_RUNTIME_DIR=${runtime}"
+    "DBUS_SESSION_BUS_ADDRESS=${dbus}"
+  )
+  [[ -n "$wayland" ]] && env_args+=("WAYLAND_DISPLAY=${wayland}")
+  [[ -n "$display" ]] && env_args+=("DISPLAY=${display}")
+  [[ -n "$lang" ]] && env_args+=("LANG=${lang}")
+  [[ -n "$language" ]] && env_args+=("LANGUAGE=${language}")
+  [[ -n "$lc_all" ]] && env_args+=("LC_ALL=${lc_all}")
+  [[ -n "$lc_messages" ]] && env_args+=("LC_MESSAGES=${lc_messages}")
+  [[ -n "$session_type" ]] && env_args+=("XDG_SESSION_TYPE=${session_type}")
+  [[ -n "$current_desktop" ]] && env_args+=("XDG_CURRENT_DESKTOP=${current_desktop}")
+  [[ -n "$session_desktop" ]] && env_args+=("XDG_SESSION_DESKTOP=${session_desktop}")
+  [[ -n "$xauthority" ]] && env_args+=("XAUTHORITY=${xauthority}")
+  [[ -n "$gdk_backend" ]] && env_args+=("GDK_BACKEND=${gdk_backend}")
+
+  if [[ ! -x "$WRAPPER" ]]; then
+    log "no se relanza: falta ${WRAPPER}"
+    return 1
+  fi
+  if [[ -z "$wayland" && -z "$display" ]]; then
+    log "no se relanza para ${user}: la sesión no tiene display gráfico"
+    return 1
+  fi
+  if [[ ! -d "$runtime" ]]; then
+    log "no se relanza para ${user}: falta ${runtime}"
+    return 1
+  fi
+
+  if [[ "$(id -u)" -eq 0 ]]; then
+    local runner=""
+    runner="$(command -v runuser || true)"
+    if [[ -z "$runner" ]]; then
+      log "no se relanza: falta runuser"
+      return 1
+    fi
+    setsid -f "$runner" -u "$user" -- /usr/bin/env -i "${env_args[@]}" "${cmd[@]}" \
+      </dev/null >/dev/null 2>&1 || return 1
+  else
+    if [[ "$(id -u)" -ne "$uid" ]]; then
+      log "no se relanza: el proceso pertenece a otro usuario"
+      return 1
+    fi
+    setsid -f /usr/bin/env -i "${env_args[@]}" "${cmd[@]}" \
+      </dev/null >/dev/null 2>&1 || return 1
+  fi
+}
+
+declare -a PIDS=()
+declare -a UIDS=()
+declare -a USERS=()
+declare -a HOMES=()
+declare -a MINIMIZED=()
+declare -a WAYLANDS=()
+declare -a DISPLAYS=()
+declare -a RUNTIMES=()
+declare -a DBUSES=()
+declare -a LANGS=()
+declare -a LANGUAGES=()
+declare -a LC_ALLS=()
+declare -a LC_MESSAGES_LIST=()
+declare -a SESSION_TYPES=()
+declare -a CURRENT_DESKTOPS=()
+declare -a SESSION_DESKTOPS=()
+declare -a XAUTHORITIES=()
+declare -a GDK_BACKENDS=()
+declare -A SEEN_UID=()
+
+shopt -s nullglob
+for proc in /proc/[0-9]*; do
+  pid="${proc##*/}"
+  args=()
+  read_proc_cmdline "$pid" args || continue
+  is_system_ui_cmdline "${args[@]}" || continue
+
+  uid="$(pid_uid "$pid")"
+  [[ -n "$uid" && "$uid" != "0" ]] || continue
+  if [[ "$(id -u)" -ne 0 && "$(id -u)" -ne "$uid" ]]; then
+    continue
+  fi
+
+  user="$(getent passwd "$uid" | cut -d: -f1 || true)"
+  home="$(getent passwd "$uid" | cut -d: -f6 || true)"
+  [[ -n "$user" && -n "$home" ]] || continue
+
+  minimized=0
+  if cmdline_has_minimized "${args[@]}"; then
+    minimized=1
+  fi
+
+  runtime="$(env_from_pid "$pid" XDG_RUNTIME_DIR || true)"
+  [[ -n "$runtime" ]] || runtime="/run/user/${uid}"
+  dbus="$(env_from_pid "$pid" DBUS_SESSION_BUS_ADDRESS || true)"
+  [[ -n "$dbus" ]] || dbus="unix:path=${runtime}/bus"
+
+  # Una UI por usuario (hay lock de instancia única).
+  if [[ -n "${SEEN_UID[$uid]:-}" ]]; then
+    PIDS+=("$pid")
+    continue
+  fi
+  SEEN_UID[$uid]=1
+
+  PIDS+=("$pid")
+  UIDS+=("$uid")
+  USERS+=("$user")
+  HOMES+=("$home")
+  MINIMIZED+=("$minimized")
+  WAYLANDS+=("$(env_from_pid "$pid" WAYLAND_DISPLAY || true)")
+  DISPLAYS+=("$(env_from_pid "$pid" DISPLAY || true)")
+  RUNTIMES+=("$runtime")
+  DBUSES+=("$dbus")
+  LANGS+=("$(env_from_pid "$pid" LANG || true)")
+  LANGUAGES+=("$(env_from_pid "$pid" LANGUAGE || true)")
+  LC_ALLS+=("$(env_from_pid "$pid" LC_ALL || true)")
+  LC_MESSAGES_LIST+=("$(env_from_pid "$pid" LC_MESSAGES || true)")
+  SESSION_TYPES+=("$(env_from_pid "$pid" XDG_SESSION_TYPE || true)")
+  CURRENT_DESKTOPS+=("$(env_from_pid "$pid" XDG_CURRENT_DESKTOP || true)")
+  SESSION_DESKTOPS+=("$(env_from_pid "$pid" XDG_SESSION_DESKTOP || true)")
+  XAUTHORITIES+=("$(env_from_pid "$pid" XAUTHORITY || true)")
+  GDK_BACKENDS+=("$(env_from_pid "$pid" GDK_BACKEND || true)")
+done
+
+if [[ ${#UIDS[@]} -eq 0 ]]; then
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    echo "ninguna UI de sistema en ejecución"
+  fi
+  exit 0
+fi
+
+if [[ "$DRY_RUN" -eq 1 ]]; then
+  idx=0
+  for uid in "${UIDS[@]}"; do
+    printf 'ui user=%s uid=%s minimized=%s\n' \
+      "${USERS[$idx]}" "$uid" "${MINIMIZED[$idx]}"
+    idx=$((idx + 1))
+  done
+  exit 0
+fi
+
+for pid in "${PIDS[@]}"; do
+  stop_pid "$pid"
+done
+
+if [[ "$STOP_ONLY" -eq 1 ]]; then
+  exit 0
+fi
+
+idx=0
+fail=0
+for uid in "${UIDS[@]}"; do
+  if ! launch_ui \
+    "${USERS[$idx]}" \
+    "$uid" \
+    "${HOMES[$idx]}" \
+    "${MINIMIZED[$idx]}" \
+    "${WAYLANDS[$idx]}" \
+    "${DISPLAYS[$idx]}" \
+    "${RUNTIMES[$idx]}" \
+    "${DBUSES[$idx]}" \
+    "${LANGS[$idx]}" \
+    "${LANGUAGES[$idx]}" \
+    "${LC_ALLS[$idx]}" \
+    "${LC_MESSAGES_LIST[$idx]}" \
+    "${SESSION_TYPES[$idx]}" \
+    "${CURRENT_DESKTOPS[$idx]}" \
+    "${SESSION_DESKTOPS[$idx]}" \
+    "${XAUTHORITIES[$idx]}" \
+    "${GDK_BACKENDS[$idx]}"
+  then
+    log "no se pudo relanzar la UI de ${USERS[$idx]}"
+    fail=1
+  fi
+  idx=$((idx + 1))
+done
+
+exit 0
