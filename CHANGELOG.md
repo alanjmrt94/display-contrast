@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.7.10] - 2026-12-30
+
+### Fixed
+
+- Al cambiar de preset, GNOME ya no deja la pantalla en el LUT de fábrica: la luz nocturna se toca solo si cambia, antes de la LUT, y se reaplica cuando gsd-color termina de animar gamma.
+
 ## [0.7.9] - 2026-12-30
 
 ### Changed

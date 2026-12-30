@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "display-contrast"
-version = "0.7.9"
+version = "0.7.10"
 description = "Native contrast / gamma / saturation adjustment for GNOME Wayland (Mutter)"
 readme = "README.md"
 license = { file = "LICENSE" }

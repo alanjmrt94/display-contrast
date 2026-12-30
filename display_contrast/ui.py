@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 
 from i18n import t, tf
 
@@ -39,11 +40,17 @@ from display_contrast.state import (
 from display_contrast.mutter import (
     BACKLIGHT_MAX,
     BACKLIGHT_MIN,
+    LUT_SETTLE_HOLD_S,
+    LUT_SETTLE_RETRIES,
+    LUT_SETTLE_STABLE_S,
+    LUT_SETTLE_TIMEOUT_S,
     apply,
     apply_connector_mode,
     apply_from_dict,
     apply_identity_gamma,
     backlight_percent,
+    gamma_fingerprint,
+    lut_settle_needed,
     list_display_connectors,
     remember_backlight,
     set_backlight_percent,
@@ -144,6 +151,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
         "syncing": False,
         "sync_gen": 0,
         "preview_id": 0,
+        "settle_id": 0,
     }
 
     DIALOG_WIDTH = 540
@@ -243,13 +251,73 @@ def cmd_ui(start_minimized: bool = False) -> int:
             )
         )
 
-    def apply_preview() -> None:
+    def schedule_lut_settle() -> None:
+        # gsd-color anima gamma varios segundos; reaplicar cuando se estabiliza.
+        if not lut_settle_needed():
+            return
+        state["settle_id"] += 1
+        gen = state["settle_id"]
+        poll = {
+            "phase": "stable",
+            "last": object(),
+            "stable_at": time.time(),
+            "t0": time.time(),
+            "hold_fp": None,
+            "hold_t0": 0.0,
+            "attempt": 0,
+        }
+
+        def _alive() -> bool:
+            return bool(result["alive"] and gen == state["settle_id"])
+
+        def _begin_stable() -> None:
+            poll["phase"] = "stable"
+            poll["last"] = object()
+            poll["stable_at"] = time.time()
+            poll["t0"] = time.time()
+
+        def _poll() -> bool:
+            if not _alive():
+                return False
+            now = time.time()
+            cur = gamma_fingerprint()
+            if poll["phase"] == "stable":
+                if cur != poll["last"]:
+                    poll["last"] = cur
+                    poll["stable_at"] = now
+                timed_out = now - poll["t0"] >= (
+                    LUT_SETTLE_TIMEOUT_S if poll["attempt"] == 0 else 2.5
+                )
+                stable = now - poll["stable_at"] >= LUT_SETTLE_STABLE_S
+                if not (stable or timed_out):
+                    return True
+                apply_preview(settle=False)
+                poll["attempt"] += 1
+                poll["phase"] = "hold"
+                poll["hold_fp"] = gamma_fingerprint()
+                poll["hold_t0"] = time.time()
+                return True
+            # hold: si gsd-color pisa la LUT, esperar de nuevo y reaplicar.
+            if cur != poll["hold_fp"]:
+                if poll["attempt"] >= LUT_SETTLE_RETRIES:
+                    apply_preview(settle=False)
+                    return False
+                _begin_stable()
+                return True
+            if now - poll["hold_t0"] >= LUT_SETTLE_HOLD_S:
+                return False
+            return True
+
+        GLib.timeout_add(80, _poll)
+
+    def apply_preview(*, settle: bool = True) -> None:
         # Si ya hay un apply en curso, marcar pendiente y reintentar al terminar
         # (cambios rápidos de preset no deben perderse).
         if state["busy"]:
             state["preview_pending"] = True
             return
         state["busy"] = True
+        applied_ok = False
         try:
             while True:
                 state["preview_pending"] = False
@@ -269,6 +337,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
                         save=False,
                     )
                     update_status()
+                    applied_ok = True
                 except Exception as exc:
                     status.set_markup(
                         f"<b>Vista previa:</b> error al aplicar LUT\n{exc}"
@@ -279,6 +348,8 @@ def cmd_ui(start_minimized: bool = False) -> int:
             state["busy"] = False
             if state["preview_pending"]:
                 schedule_preview()
+            elif settle and applied_ok:
+                schedule_lut_settle()
 
     save_notice_holder: dict = {"label": None}
 
@@ -1267,6 +1338,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
     def restore_saved_state() -> None:
         """Vuelve al último color guardado. El backlight se autoguarda aparte."""
         apply_from_dict(snapshot, save=False, preset=snapshot.get("preset"))
+        schedule_lut_settle()
         STATE_FILE.write_text(
             json.dumps(snapshot, indent=2) + "\n", encoding="utf-8"
         )
@@ -1346,6 +1418,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
             shadows=state["shadows"],
             save=True,
         )
+        schedule_lut_settle()
         persist_settings_only()
         remember_backlight()
         snapshot.clear()

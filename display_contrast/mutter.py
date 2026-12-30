@@ -91,32 +91,143 @@ def crtc_gamma_readable(iface=None) -> bool:
     except Exception:
         return False
 
-def set_night_light(kelvin) -> None:
-    schema = "org.gnome.settings-daemon.plugins.color"
+# gsd-color anima gamma ~2–5 s al cambiar luz nocturna y puede pisar otra vez.
+LUT_SETTLE_STABLE_S = 0.55
+LUT_SETTLE_TIMEOUT_S = 6.0
+LUT_SETTLE_HOLD_S = 1.60
+LUT_SETTLE_POLL_S = 0.08
+LUT_SETTLE_RETRIES = 4
+_NIGHT_LIGHT_SCHEMA = "org.gnome.settings-daemon.plugins.color"
+_night_light_changed = False
+
+
+def _gsettings_get(key: str) -> str:
+    try:
+        proc = subprocess.run(
+            ["gsettings", "get", _NIGHT_LIGHT_SCHEMA, key],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except OSError:
+        return ""
+    return (proc.stdout or "").strip()
+
+
+def set_night_light(kelvin) -> bool:
+    """Aplica luz nocturna. True si cambió gsettings (gsd-color puede pisar la LUT)."""
     if kelvin is False:
+        if _gsettings_get("night-light-enabled") == "false":
+            return False
         subprocess.run(
-            ["gsettings", "set", schema, "night-light-enabled", "false"],
+            ["gsettings", "set", _NIGHT_LIGHT_SCHEMA, "night-light-enabled", "false"],
             check=False,
         )
-    elif isinstance(kelvin, int):
+        return True
+    if isinstance(kelvin, int):
+        want_temp = f"uint32 {int(kelvin)}"
+        enabled = _gsettings_get("night-light-enabled") == "true"
+        same_temp = _gsettings_get("night-light-temperature") == want_temp
+        auto_off = _gsettings_get("night-light-schedule-automatic") == "false"
+        if enabled and same_temp and auto_off:
+            return False
         subprocess.run(
-            ["gsettings", "set", schema, "night-light-enabled", "true"],
+            ["gsettings", "set", _NIGHT_LIGHT_SCHEMA, "night-light-enabled", "true"],
             check=False,
         )
         subprocess.run(
             [
                 "gsettings",
                 "set",
-                schema,
+                _NIGHT_LIGHT_SCHEMA,
                 "night-light-temperature",
-                f"uint32 {kelvin}",
+                want_temp,
             ],
             check=False,
         )
         subprocess.run(
-            ["gsettings", "set", schema, "night-light-schedule-automatic", "false"],
+            [
+                "gsettings",
+                "set",
+                _NIGHT_LIGHT_SCHEMA,
+                "night-light-schedule-automatic",
+                "false",
+            ],
             check=False,
         )
+        return True
+    return False
+
+
+def night_light_enabled() -> bool:
+    return _gsettings_get("night-light-enabled") == "true"
+
+
+def lut_settle_needed() -> bool:
+    """True si este apply cambió gsettings y gsd-color puede pisar la LUT."""
+    return _night_light_changed
+
+
+def gamma_fingerprint():
+    """Muestra corta de la rampa del primer CRTC activo, o None."""
+    try:
+        iface = mutter()
+        _ser, crtcs, *_rest = iface.GetResources()
+        indices = active_crtc_indices(crtcs)
+        if not indices:
+            return None
+        ser = serial_of(iface)
+        red, green, blue = iface.GetCrtcGamma(
+            dbus.UInt32(ser), dbus.UInt32(indices[0])
+        )
+        n = len(red)
+        if n <= 0:
+            return None
+        mid = n // 2
+        return (int(red[1]), int(red[mid]), int(green[mid]), int(blue[mid]))
+    except Exception:
+        return None
+
+
+def wait_for_gamma_stable(
+    timeout_s: float = LUT_SETTLE_TIMEOUT_S,
+    stable_s: float = LUT_SETTLE_STABLE_S,
+) -> None:
+    """Espera a que gsd-color deje de animar la rampa, o al timeout."""
+    deadline = time.time() + timeout_s
+    last = object()
+    stable_at = time.time()
+    while time.time() < deadline:
+        cur = gamma_fingerprint()
+        now = time.time()
+        if cur != last:
+            last = cur
+            stable_at = now
+        elif now - stable_at >= stable_s:
+            return
+        time.sleep(LUT_SETTLE_POLL_S)
+
+
+def _gamma_held(expected, hold_s: float = LUT_SETTLE_HOLD_S) -> bool:
+    """True si la rampa no cambia durante hold_s."""
+    deadline = time.time() + hold_s
+    while time.time() < deadline:
+        time.sleep(LUT_SETTLE_POLL_S)
+        if gamma_fingerprint() != expected:
+            return False
+    return True
+
+
+def settle_lut(reapply) -> None:
+    """Reaplica la LUT cuando gsd-color ya no está animando gamma."""
+    wait_for_gamma_stable()
+    for _attempt in range(LUT_SETTLE_RETRIES):
+        reapply()
+        expected = gamma_fingerprint()
+        if _gamma_held(expected):
+            return
+        wait_for_gamma_stable(timeout_s=2.5)
+    reapply()
 
 def _sysfs_backlight_dirs() -> list[Path]:
     root = Path("/sys/class/backlight")
@@ -332,6 +443,12 @@ def apply(
         night_light = None
         warmth = 0.0
 
+    # Luz nocturna antes de la LUT: gsd-color anima gamma al cambiar gsettings.
+    global _night_light_changed
+    _night_light_changed = False
+    if night_light is not None:
+        _night_light_changed = bool(set_night_light(night_light))
+
     iface = mutter()
     _ser, crtcs, outputs, *_rest = iface.GetResources()
     crtc_indices = (
@@ -420,9 +537,6 @@ def apply(
             )
         except Exception:
             continue
-
-    if night_light is not None:
-        set_night_light(night_light)
 
     if not save:
         return applied

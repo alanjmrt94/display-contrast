@@ -383,6 +383,12 @@ def cmd_restore() -> int:
     print(tf("restored", summary=summary))
     append_restore_log(True, summary)
 
+    # gsd-color anima gamma al cambiar luz nocturna; reaplicar cuando se asienta.
+    from display_contrast.mutter import lut_settle_needed, settle_lut
+
+    if lut_settle_needed():
+        settle_lut(lambda: _apply_saved_state(st, save=False))
+
     # Pasadas diferidas absolutas: gsd-color / gammastep pueden pisar el LUT.
     t0 = time.time()
     for target in (8.0, 20.0):

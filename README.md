@@ -6,7 +6,7 @@ Native **contrast / gamma / vivacity / tint** adjustment for **GNOME on Wayland*
 
 Public source for the Ubuntu PPA package `display-contrast`.
 
-**Version:** 0.7.9 — Clearer Mutter/Wayland doctor errors; Focal/Python 3.8 package tests; experimental mode and CTM risks documented.
+**Version:** 0.7.10 — Reapply the gamma LUT after night light changes so a preset no longer falls back to the factory curve.
 
 ## Features
 

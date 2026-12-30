@@ -36,12 +36,15 @@ from display_contrast.state import (
 )
 from display_contrast.mutter import (
     apply,
+    apply_from_dict,
     backlight_percent,
     bump_backlight,
     crtc_gamma_readable,
     mutter,
     serial_of,
     set_backlight_percent,
+    lut_settle_needed,
+    settle_lut,
 )
 from display_contrast.session import (
     _desktop_exec_line,
@@ -306,6 +309,8 @@ def cmd_preset(name: str) -> int:
         warmth=float(st.get("exp_warmth", 0.0)),
         shadows=float(st.get("exp_shadows", 0.0)),
     )
+    if lut_settle_needed():
+        settle_lut(lambda: apply_from_dict(load_state(), save=False, preset=name))
     print(tf("preset_applied", label=preset_label(name, p), name=name))
     print(t("preset_login"))
     return 0
@@ -568,6 +573,8 @@ def main() -> int:
             preset=None,
             persist=True,
         )
+        if lut_settle_needed():
+            settle_lut(lambda: apply_from_dict(load_state(), save=False))
         print(
             tf(
                 "set_ok",
