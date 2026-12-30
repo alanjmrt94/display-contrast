@@ -6,7 +6,7 @@ Ajuste nativo de **contraste / gamma / viveza / tinte** para **GNOME en Wayland*
 
 Código fuente público del paquete Ubuntu del PPA `display-contrast`.
 
-**Versión:** 0.7.8 — Motor en paquete Python, tests de LUT, man pages; al actualizar el `.deb` se relanza la UI si ya estaba abierta.
+**Versión:** 0.7.9 — Mensajes más claros si falta Mutter/Wayland; tests del paquete en Focal/Python 3.8; riesgos de modo y CTM experimental documentados.
 
 ## Características
 

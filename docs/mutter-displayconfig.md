@@ -30,6 +30,14 @@ Estado persistente: `~/.config/display-contrast.json`.
 
 Se controla vía `gsettings` (`org.gnome.settings-daemon.plugins.color`), no vía Mutter gamma. Los presets pueden pedir `off` o una temperatura Kelvin.
 
+## Riesgos de las opciones experimentales
+
+- **Modo / frecuencia** (`ApplyMonitorsConfig`): un modo que el panel no acepta puede dejar la pantalla en negro hasta reiniciar o restaurar. Probalo primero en una sesión descartable.
+- **CTM forzado**: si el driver no soporta matriz de color, forzarla puede no tener efecto o verse mal. Muchos eDP Intel no exponen CTM; la viveza sigue yendo por LUT.
+- **Calidez / sombras / ganancia RGB**: solo LUT. Otra app (gammastep, redshift, `gsd-color`) puede pisar el resultado.
+
+Estas opciones no son el default del producto. El restore al login reaplica el estado guardado; si un modo experimental dejó la sesión rara, `display-contrast restore` o un logout suelen alcanzar.
+
 ## Notas de hardware
 
 - En muchos eDP Intel bajo Wayland, `supports-color-transform` es falso: la viveza depende de la LUT.

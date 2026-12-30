@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "display-contrast"
-version = "0.7.8"
+version = "0.7.9"
 description = "Native contrast / gamma / saturation adjustment for GNOME Wayland (Mutter)"
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.10"
+requires-python = ">=3.8"
 authors = [{ name = "alanjmrt94", email = "alanjmartinez94@gmail.com" }]
 keywords = ["gnome", "wayland", "mutter", "contrast", "gamma", "display", "color"]
 classifiers = [
@@ -18,6 +18,8 @@ classifiers = [
     "License :: Other/Proprietary License",  # LicenseRef-alanjmrt94-NDNS (source-available)
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -49,5 +51,5 @@ py-modules = []
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py38"
 extend-exclude = ["debian"]

@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.7.9] - 2026-12-30
+
+### Changed
+
+- El doctor explica si Mutter no está: hace falta GNOME con Wayland.
+- Documentados los riesgos de modo/frecuencia y CTM experimental.
+- Tras un upgrade, la UI relanzada no deja un `runuser` de root como padre.
+
+### Fixed
+
+- Los tests del paquete vuelven a correr en Python 3.8, así Focal puede construir en el PPA.
+
 ## [0.7.8] - 2026-12-29
 
 ### Changed

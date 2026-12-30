@@ -45,7 +45,7 @@ sudo apt install display-contrast
 ```
 
 Build local de fuente/firma (sin `dput` salvo pedido explícito): ver [`packaging/README.md`](../packaging/README.md).
-El paquete 0.7.8 declara `python3` y `python3-dbus` en Build-Depends y usa `debhelper-compat` 12 para que Focal pueda construir en el PPA. Las series de upload incluyen `stonking`. Instala man pages en inglés y español.
+El paquete 0.7.9 declara `python3` y `python3-dbus` en Build-Depends y usa `debhelper-compat` 12 para que Focal pueda construir en el PPA. Las series de upload incluyen `stonking`. Instala man pages en inglés y español.
 
 ## Sesión GNOME
 

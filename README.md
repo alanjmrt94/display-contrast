@@ -6,7 +6,7 @@ Native **contrast / gamma / vivacity / tint** adjustment for **GNOME on Wayland*
 
 Public source for the Ubuntu PPA package `display-contrast`.
 
-**Version:** 0.7.8 — Engine split into a Python package, LUT tests, man pages; package upgrades relaunch the UI if it was already running.
+**Version:** 0.7.9 — Clearer Mutter/Wayland doctor errors; Focal/Python 3.8 package tests; experimental mode and CTM risks documented.
 
 ## Features
 
