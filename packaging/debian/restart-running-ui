@@ -191,7 +191,9 @@ launch_ui() {
       log "no se relanza: falta runuser"
       return 1
     fi
-    setsid -f "$runner" -u "$user" -- /usr/bin/env -i "${env_args[@]}" "${cmd[@]}" \
+    # runuser espera al comando; setsid -f dentro de la sesión de usuario
+    # desacopla la UI y evita dejar un padre root mientras la app corre.
+    "$runner" -u "$user" -- /usr/bin/setsid -f /usr/bin/env -i "${env_args[@]}" "${cmd[@]}" \
       </dev/null >/dev/null 2>&1 || return 1
   else
     if [[ "$(id -u)" -ne "$uid" ]]; then

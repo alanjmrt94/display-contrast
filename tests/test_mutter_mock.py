@@ -37,19 +37,17 @@ class FakeDisplayConfig:
 class ApplyMockTests(unittest.TestCase):
     def test_apply_writes_gamma_on_active_crtc(self) -> None:
         fake = FakeDisplayConfig()
-        with (
-            mock.patch("display_contrast.mutter.mutter", return_value=fake),
-            mock.patch(
-                "display_contrast.session.gammastep_running", return_value=False
-            ),
-            mock.patch(
-                "display_contrast.session.enforce_gammastep_policy",
-                return_value="override",
-            ),
-            mock.patch(
-                "display_contrast.mutter.load_state",
-                return_value={"gammastep_mode": "override"},
-            ),
+        # Varios context managers en un solo with: compatible con Python 3.8 (Focal).
+        with mock.patch(
+            "display_contrast.mutter.mutter", return_value=fake
+        ), mock.patch(
+            "display_contrast.session.gammastep_running", return_value=False
+        ), mock.patch(
+            "display_contrast.session.enforce_gammastep_policy",
+            return_value="override",
+        ), mock.patch(
+            "display_contrast.mutter.load_state",
+            return_value={"gammastep_mode": "override"},
         ):
             applied = apply(
                 contrast=1.1,
@@ -69,15 +67,13 @@ class ApplyMockTests(unittest.TestCase):
             raise RuntimeError("no gamma")
 
         fake.SetCrtcGamma = boom  # type: ignore[method-assign]
-        with (
-            mock.patch("display_contrast.mutter.mutter", return_value=fake),
-            mock.patch(
-                "display_contrast.session.gammastep_running", return_value=False
-            ),
-            mock.patch(
-                "display_contrast.mutter.load_state",
-                return_value={"gammastep_mode": "override"},
-            ),
+        with mock.patch(
+            "display_contrast.mutter.mutter", return_value=fake
+        ), mock.patch(
+            "display_contrast.session.gammastep_running", return_value=False
+        ), mock.patch(
+            "display_contrast.mutter.load_state",
+            return_value={"gammastep_mode": "override"},
         ):
             with self.assertRaises(RuntimeError):
                 apply(gamma=-3, night_light=None, save=False)
