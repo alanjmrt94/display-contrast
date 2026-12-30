@@ -16,5 +16,6 @@ override_dh_auto_install:
 
 override_dh_auto_test:
 	@chmod +x display-contrast display-contrast.py
-	python3 -m py_compile display-contrast.py i18n.py
+	python3 -m py_compile display-contrast.py i18n.py display_contrast/*.py
+	PYTHONPATH=. python3 -m unittest discover -s tests
 	./display-contrast --help >/dev/null

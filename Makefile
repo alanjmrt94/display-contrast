@@ -36,13 +36,21 @@ help:
 all: check
 
 check:
-	python3 -m py_compile display-contrast.py i18n.py
+	python3 -m py_compile display-contrast.py i18n.py display_contrast/*.py
 	./display-contrast --help >/dev/null
 	UI_LANG=en ./display-contrast --help | grep -q 'Native contrast'
 	UI_LANG=es ./display-contrast --help | grep -q 'Contraste / color'
 	UI_LANG=en ./display-contrast --lang en --help | grep -q 'Native contrast'
 	UI_LANG=es ./display-contrast --lang es --help | grep -q 'Contraste / color'
 	./display-contrast --version
+	PYTHONPATH=. python3 -m unittest discover -s tests -v
+	@chmod +x packaging/debian/restart-running-ui debian/postinst debian/prerm
+	bash -n packaging/debian/restart-running-ui
+	bash -n debian/postinst
+	bash -n debian/prerm
+	./packaging/debian/restart-running-ui --dry-run >/dev/null
+	man --warnings -E UTF-8 -l man/display-contrast.1 >/dev/null
+	man --warnings -E UTF-8 -l man/es/man1/display-contrast.1 >/dev/null
 
 install:
 	@chmod +x packaging/ubuntu/install.sh display-contrast display-contrast.py
@@ -59,15 +67,25 @@ uninstall:
 # Instalación FHS para dpkg (DESTDIR + PREFIX=/usr)
 install-system:
 	install -d $(DESTDIR)$(PREFIX)/bin
-	install -d $(DESTDIR)$(PREFIX)/share/display-contrast
+	install -d $(DESTDIR)$(PREFIX)/share/display-contrast/display_contrast
 	install -d $(DESTDIR)$(PREFIX)/share/applications
+	install -d $(DESTDIR)$(PREFIX)/share/man/man1
+	install -d $(DESTDIR)$(PREFIX)/share/man/es/man1
 	install -d $(DESTDIR)$(PREFIX)/share/doc/$(PACKAGE_NAME)
 	install -m 755 display-contrast $(DESTDIR)$(PREFIX)/bin/display-contrast
 	install -m 644 display-contrast.py $(DESTDIR)$(PREFIX)/share/display-contrast/display-contrast.py
 	install -m 644 i18n.py $(DESTDIR)$(PREFIX)/share/display-contrast/i18n.py
 	install -m 644 VERSION $(DESTDIR)$(PREFIX)/share/display-contrast/VERSION
+	install -m 644 display_contrast/*.py \
+		$(DESTDIR)$(PREFIX)/share/display-contrast/display_contrast/
+	install -m 755 packaging/debian/restart-running-ui \
+		$(DESTDIR)$(PREFIX)/share/display-contrast/restart-running-ui
 	install -m 644 packaging/desktop/display-contrast.desktop \
 		$(DESTDIR)$(PREFIX)/share/applications/display-contrast.desktop
+	install -m 644 man/display-contrast.1 \
+		$(DESTDIR)$(PREFIX)/share/man/man1/display-contrast.1
+	install -m 644 man/es/man1/display-contrast.1 \
+		$(DESTDIR)$(PREFIX)/share/man/es/man1/display-contrast.1
 	install -m 644 README.md README-es.md LICENSE CHANGELOG.md \
 		$(DESTDIR)$(PREFIX)/share/doc/$(PACKAGE_NAME)/
 

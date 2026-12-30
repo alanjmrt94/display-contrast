@@ -63,6 +63,8 @@ uninstall_all() {
   rm -rf "${SHARE_APP}"
   rm -f "${APP_DESKTOP_DIR}/${APP}.desktop"
   rm -f "${AUTOSTART_DIR}/${APP}.desktop"
+  rm -f "${PREFIX}/share/man/man1/${APP}.1"
+  rm -f "${PREFIX}/share/man/es/man1/${APP}.1"
   echo "quitado de ${PREFIX}"
   if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "${APP_DESKTOP_DIR}" 2>/dev/null || true
@@ -81,7 +83,10 @@ install_all() {
 
   install -d -m 755 "${BIN_DIR}"
   install -d -m 755 "${SHARE_APP}"
+  install -d -m 755 "${SHARE_APP}/display_contrast"
   install -d -m 755 "${APP_DESKTOP_DIR}"
+  install -d -m 755 "${PREFIX}/share/man/man1"
+  install -d -m 755 "${PREFIX}/share/man/es/man1"
 
   install -m 755 "$wrapper" "${BIN_DEST}"
   install -m 644 "$py" "${SHARE_APP}/display-contrast.py"
@@ -90,6 +95,16 @@ install_all() {
   fi
   if [[ -f "$ver" ]]; then
     install -m 644 "$ver" "${SHARE_APP}/VERSION"
+  fi
+  if [[ -d "${ROOT}/display_contrast" ]]; then
+    install -m 644 "${ROOT}/display_contrast/"*.py "${SHARE_APP}/display_contrast/"
+  fi
+  if [[ -f "${ROOT}/man/display-contrast.1" ]]; then
+    install -m 644 "${ROOT}/man/display-contrast.1" "${PREFIX}/share/man/man1/display-contrast.1"
+  fi
+  if [[ -f "${ROOT}/man/es/man1/display-contrast.1" ]]; then
+    install -m 644 "${ROOT}/man/es/man1/display-contrast.1" \
+      "${PREFIX}/share/man/es/man1/display-contrast.1"
   fi
 
   # .desktop con Exec absoluto para menú de usuario
