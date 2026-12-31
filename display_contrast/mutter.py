@@ -1,4 +1,5 @@
 """Mutter DisplayConfig, apply, backlight y modos."""
+
 from __future__ import annotations
 
 import subprocess
@@ -24,15 +25,16 @@ from display_contrast.state import (
     save_state,
 )
 
+
 def mutter():
     bus = dbus.SessionBus()
-    proxy = bus.get_object(
-        "org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig"
-    )
+    proxy = bus.get_object("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig")
     return dbus.Interface(proxy, "org.gnome.Mutter.DisplayConfig")
+
 
 def serial_of(iface) -> int:
     return int(iface.GetCurrentState()[0])
+
 
 def compose_lut_onto_base(base, transfer):
     """Aplica la curva propia sobre una rampa ya existente (p. ej. Gammastep)."""
@@ -45,6 +47,7 @@ def compose_lut_onto_base(base, transfer):
         values.append(dbus.UInt16(int(transfer[idx])))
     return dbus.Array(values, signature="q")
 
+
 def gamma_ramps_close(left, right, tol: int = 96) -> bool:
     if left is None or right is None:
         return False
@@ -54,6 +57,7 @@ def gamma_ramps_close(left, right, tol: int = 96) -> bool:
         if abs(int(a) - int(b)) > tol:
             return False
     return True
+
 
 def crtc_is_active(crtc) -> bool:
     """CRTC con modo actual (Mutter: current_mode >= 0 y tamaño > 0)."""
@@ -65,10 +69,12 @@ def crtc_is_active(crtc) -> bool:
     except (TypeError, ValueError, IndexError):
         return False
 
+
 def active_crtc_indices(crtcs) -> list[int]:
     idxs = [i for i, c in enumerate(crtcs) if crtc_is_active(c)]
     # Fallback: si Mutter aún no marcó modos, probar todos.
     return idxs if idxs else list(range(len(crtcs)))
+
 
 def crtc_gamma_readable(iface=None) -> bool:
     """True si al menos un CRTC activo permite GetCrtcGamma (sesión lista)."""
@@ -80,9 +86,7 @@ def crtc_gamma_readable(iface=None) -> bool:
         for idx in active_crtc_indices(crtcs):
             try:
                 ser = serial_of(iface)
-                red, _g, _b = iface.GetCrtcGamma(
-                    dbus.UInt32(ser), dbus.UInt32(idx)
-                )
+                red, _g, _b = iface.GetCrtcGamma(dbus.UInt32(ser), dbus.UInt32(idx))
                 if len(red) > 0:
                     return True
             except Exception:
@@ -90,6 +94,7 @@ def crtc_gamma_readable(iface=None) -> bool:
         return False
     except Exception:
         return False
+
 
 # gsd-color anima gamma ~2–5 s al cambiar luz nocturna y puede pisar otra vez.
 LUT_SETTLE_STABLE_S = 0.55
@@ -177,9 +182,7 @@ def gamma_fingerprint():
         if not indices:
             return None
         ser = serial_of(iface)
-        red, green, blue = iface.GetCrtcGamma(
-            dbus.UInt32(ser), dbus.UInt32(indices[0])
-        )
+        red, green, blue = iface.GetCrtcGamma(dbus.UInt32(ser), dbus.UInt32(indices[0]))
         n = len(red)
         if n <= 0:
             return None
@@ -229,6 +232,7 @@ def settle_lut(reapply) -> None:
         wait_for_gamma_stable(timeout_s=2.5)
     reapply()
 
+
 def _sysfs_backlight_dirs() -> list[Path]:
     root = Path("/sys/class/backlight")
     if not root.is_dir():
@@ -245,12 +249,15 @@ def _sysfs_backlight_dirs() -> list[Path]:
             rest.append(p)
     return preferred + rest
 
+
 BACKLIGHT_MIN = 1
 
 BACKLIGHT_MAX = 100
 
+
 def clamp_backlight_percent(percent: float) -> int:
     return int(round(max(float(BACKLIGHT_MIN), min(float(BACKLIGHT_MAX), percent))))
+
 
 def _sysfs_backlight_percent() -> float | None:
     """Respaldo lineal si Mutter no expone el backlight."""
@@ -266,6 +273,7 @@ def _sysfs_backlight_percent() -> float | None:
         except Exception:
             continue
     return None
+
 
 def _mutter_backlight_state() -> dict | None:
     """Estado GNOME/Mutter: porcentaje relativo a min..max, el mismo de las teclas."""
@@ -299,6 +307,7 @@ def _mutter_backlight_state() -> dict | None:
     except Exception:
         return None
 
+
 def _mutter_backlight_percent() -> float | None:
     state = _mutter_backlight_state()
     if state is not None:
@@ -315,6 +324,7 @@ def _mutter_backlight_percent() -> float | None:
         pass
     return None
 
+
 def backlight_percent() -> float | None:
     # Misma escala que GNOME y las teclas de brillo.
     mutter_bp = _mutter_backlight_percent()
@@ -322,13 +332,12 @@ def backlight_percent() -> float | None:
         return mutter_bp
     return _sysfs_backlight_percent()
 
+
 def _change_mutter_backlight(percent: int) -> float:
     state = _mutter_backlight_state()
     iface = mutter()
     if state is not None:
-        raw = state["min"] + int(
-            round((state["max"] - state["min"]) * (percent / 100.0))
-        )
+        raw = state["min"] + int(round((state["max"] - state["min"]) * (percent / 100.0)))
         raw = max(state["min"], min(state["max"], raw))
         # El serial puede cambiar; releer justo antes de escribir.
         fresh = _mutter_backlight_state() or state
@@ -350,22 +359,20 @@ def _change_mutter_backlight(percent: int) -> float:
             target = idx
             break
     try:
-        new = iface.ChangeBacklight(
-            dbus.UInt32(ser), dbus.UInt32(target), dbus.Int32(percent)
-        )
+        new = iface.ChangeBacklight(dbus.UInt32(ser), dbus.UInt32(target), dbus.Int32(percent))
         return float(new)
     except Exception:
         if target != 0:
-            new = iface.ChangeBacklight(
-                dbus.UInt32(ser), dbus.UInt32(0), dbus.Int32(percent)
-            )
+            new = iface.ChangeBacklight(dbus.UInt32(ser), dbus.UInt32(0), dbus.Int32(percent))
             return float(new)
         raise
+
 
 def _backlight_matches(live: float | None, target: int) -> bool:
     if live is None:
         return False
     return abs(int(round(live)) - int(target)) <= 1
+
 
 def set_backlight_percent(percent: float) -> float:
     """Ajusta el backlight en la escala de GNOME y devuelve el % real."""
@@ -380,11 +387,13 @@ def set_backlight_percent(percent: float) -> float:
         return live
     return float(applied)
 
+
 def bump_backlight(delta_percent: float) -> float | None:
     cur = backlight_percent()
     if cur is None:
         return None
     return set_backlight_percent(cur + delta_percent)
+
 
 def stepped_backlight_target(current: float, direction: int) -> int:
     """Siguiente/anterior múltiplo de 10; el piso usable es 1%."""
@@ -401,6 +410,7 @@ def stepped_backlight_target(current: float, direction: int) -> int:
         prev = (cur // 10) * 10
     return BACKLIGHT_MIN if prev < 10 else prev
 
+
 def remember_backlight() -> None:
     bp = backlight_percent()
     if bp is None:
@@ -408,6 +418,7 @@ def remember_backlight() -> None:
     st = load_state()
     st["backlight_percent"] = round(float(bp), 1)
     save_state(st)
+
 
 def apply(
     contrast: float = 1.0,
@@ -451,9 +462,7 @@ def apply(
 
     iface = mutter()
     _ser, crtcs, outputs, *_rest = iface.GetResources()
-    crtc_indices = (
-        [crtc] if crtc is not None else active_crtc_indices(crtcs)
-    )
+    crtc_indices = [crtc] if crtc is not None else active_crtc_indices(crtcs)
     if not crtc_indices:
         raise RuntimeError(t("err_no_crtcs"))
 
@@ -461,9 +470,7 @@ def apply(
     for idx in crtc_indices:
         try:
             ser = serial_of(iface)
-            red, _green, _blue = iface.GetCrtcGamma(
-                dbus.UInt32(ser), dbus.UInt32(idx)
-            )
+            red, _green, _blue = iface.GetCrtcGamma(dbus.UInt32(ser), dbus.UInt32(idx))
             size = len(red)
             break
         except Exception:
@@ -491,9 +498,7 @@ def apply(
             ser = serial_of(iface)
             use_r, use_g, use_b = lut_r, lut_g, lut_b
             if compose_together:
-                cur_r, cur_g, cur_b = iface.GetCrtcGamma(
-                    dbus.UInt32(ser), dbus.UInt32(idx)
-                )
+                cur_r, cur_g, cur_b = iface.GetCrtcGamma(dbus.UInt32(ser), dbus.UInt32(idx))
                 written = _TOGETHER_CACHE["written"].get(idx)
                 cached_base = _TOGETHER_CACHE["base"].get(idx)
                 if written and cached_base and gamma_ramps_close(cur_r, written[0]):
@@ -510,9 +515,7 @@ def apply(
                 _TOGETHER_CACHE["written"][idx] = (use_r, use_g, use_b)
             else:
                 _TOGETHER_CACHE["written"][idx] = (use_r, use_g, use_b)
-            iface.SetCrtcGamma(
-                dbus.UInt32(ser), dbus.UInt32(idx), use_r, use_g, use_b
-            )
+            iface.SetCrtcGamma(dbus.UInt32(ser), dbus.UInt32(idx), use_r, use_g, use_b)
             applied += 1
         except Exception as exc:
             last_err = exc
@@ -532,9 +535,7 @@ def apply(
             if not force_ctm and not bool(props.get("supports-color-transform", False)):
                 continue
             ser = serial_of(iface)
-            iface.SetOutputCTM(
-                dbus.UInt32(ser), dbus.UInt32(idx), matrix
-            )
+            iface.SetOutputCTM(dbus.UInt32(ser), dbus.UInt32(idx), matrix)
         except Exception:
             continue
 
@@ -569,6 +570,7 @@ def apply(
     ensure_session_hooks(load_state())
     return applied
 
+
 def apply_identity_gamma() -> int:
     """LUT lineal temporal (diagnóstico). No guarda estado."""
     iface = mutter()
@@ -596,15 +598,14 @@ def apply_identity_gamma() -> int:
     for idx in idxs:
         try:
             ser = serial_of(iface)
-            iface.SetCrtcGamma(
-                dbus.UInt32(ser), dbus.UInt32(idx), linear, linear, linear
-            )
+            iface.SetCrtcGamma(dbus.UInt32(ser), dbus.UInt32(idx), linear, linear, linear)
             applied += 1
         except Exception:
             continue
     if applied == 0:
         raise RuntimeError(t("err_identity"))
     return applied
+
 
 def wait_for_mutter(timeout: float = 45.0) -> bool:
     """Espera D-Bus Mutter y al menos un CRTC con gamma legible."""
@@ -619,6 +620,7 @@ def wait_for_mutter(timeout: float = 45.0) -> bool:
             pass
         time.sleep(0.5)
     return False
+
 
 def apply_from_dict(st: dict, *, save: bool, preset: str | None = None) -> None:
     apply(
@@ -641,8 +643,10 @@ def apply_from_dict(st: dict, *, save: bool, preset: str | None = None) -> None:
         save=save,
     )
 
+
 def rgb_gain_from_values(r: float, g: float, b: float) -> tuple[float, float, float]:
     return (float(r), float(g), float(b))
+
 
 def list_display_connectors() -> list[dict]:
     """Modos y frecuencia actual por conector (Mutter GetCurrentState)."""
@@ -695,6 +699,7 @@ def list_display_connectors() -> list[dict]:
             }
         )
     return out
+
 
 def apply_connector_mode(
     connector: str,
@@ -754,4 +759,3 @@ def apply_connector_mode(
     iface.ApplyMonitorsConfig(
         dbus.UInt32(serial), dbus.UInt32(method), packed, dbus.Dictionary({}, signature="sv")
     )
-

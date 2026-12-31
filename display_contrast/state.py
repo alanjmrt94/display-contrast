@@ -1,4 +1,5 @@
 """Estado persistente y presets de usuario."""
+
 from __future__ import annotations
 
 import hashlib
@@ -21,6 +22,7 @@ from display_contrast.tone import (
     clamp_gamma,
 )
 
+
 def load_custom_presets() -> dict:
     if CUSTOM_PRESETS_FILE.is_file():
         try:
@@ -31,11 +33,13 @@ def load_custom_presets() -> dict:
             pass
     return {}
 
+
 def save_custom_presets(presets: dict) -> None:
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     CUSTOM_PRESETS_FILE.write_text(
         json.dumps(presets, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
+
 
 def builtin_presets_fingerprint() -> str:
     """Huella de versión + valores de los presets de fábrica."""
@@ -52,6 +56,7 @@ def builtin_presets_fingerprint() -> str:
     raw = json.dumps(payload, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
+
 def refresh_builtin_presets() -> None:
     """Al reinstalar o cambiar versión, reinstala los perfiles de fábrica."""
     customs = load_custom_presets()
@@ -64,10 +69,7 @@ def refresh_builtin_presets() -> None:
 
     st = load_state()
     fingerprint = builtin_presets_fingerprint()
-    if (
-        st.get("app_version") == __version__
-        and st.get("builtin_presets_fp") == fingerprint
-    ):
+    if st.get("app_version") == __version__ and st.get("builtin_presets_fp") == fingerprint:
         return
 
     name = st.get("preset")
@@ -78,6 +80,7 @@ def refresh_builtin_presets() -> None:
     st["app_version"] = __version__
     st["builtin_presets_fp"] = fingerprint
     save_state(st)
+
 
 def migrate_retired_custom_presets() -> None:
     """Quita el personalizado «5» (valores absorbidos por Extreme builtin)."""
@@ -95,12 +98,14 @@ def migrate_retired_custom_presets() -> None:
             st[key] = ext[key]
         save_state(st)
 
+
 def next_auto_preset_name(customs: dict | None = None) -> str:
     customs = customs if customs is not None else load_custom_presets()
     n = 1
     while str(n) in customs or str(n) in PRESETS:
         n += 1
     return str(n)
+
 
 def merged_presets() -> dict:
     """Builtin + personalizados (los personalizados no pisan ids builtin)."""
@@ -113,6 +118,7 @@ def merged_presets() -> dict:
         entry["custom"] = True
         out[key] = entry
     return out
+
 
 def snapshot_values(
     contrast: float,
@@ -133,6 +139,7 @@ def snapshot_values(
         "night_light": night_light,
         "custom": True,
     }
+
 
 def save_state(state: dict) -> None:
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
@@ -168,6 +175,7 @@ def save_state(state: dict) -> None:
         if bp is not None:
             state["backlight_percent"] = round(bp, 1)
     STATE_FILE.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+
 
 def load_state() -> dict:
     d = dict(PRESETS[DEFAULT_PRESET])
@@ -236,4 +244,3 @@ def load_state() -> dict:
     base["persist"] = bool(base.get("apply_on_login", True))
     base["gammastep_mode"] = normalize_gammastep_mode(base.get("gammastep_mode"))
     return base
-

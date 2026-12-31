@@ -1,5 +1,7 @@
 # Changelog
 
+Spanish notes: [CHANGELOG-es.md](CHANGELOG-es.md).
+
 All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
@@ -9,166 +11,172 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Al cambiar de preset, GNOME ya no deja la pantalla en el LUT de fábrica: la luz nocturna se toca solo si cambia, antes de la LUT, y se reaplica cuando gsd-color termina de animar gamma.
+- When changing preset, GNOME no longer leaves the screen on the factory LUT: night light is touched only if it changes, before the LUT, and is reapplied when gsd-color finishes animating gamma.
+
+### Packaging
+
+- Next local packaging: `debhelper-compat` 13 by default and 12 only on the Focal source (`0.7.10-2`). Not uploaded yet.
+- Desktop catalog text defaults to English, with `Name[es]` / `Comment[es]`.
+- Release notes: English in `CHANGELOG.md`, Spanish in `CHANGELOG-es.md`.
 
 ## [0.7.9] - 2026-12-30
 
 ### Changed
 
-- El doctor explica si Mutter no está: hace falta GNOME con Wayland.
-- Documentados los riesgos de modo/frecuencia y CTM experimental.
-- Tras un upgrade, la UI relanzada no deja un `runuser` de root como padre.
+- The doctor explains if Mutter is missing: GNOME with Wayland is required.
+- Documented mode/refresh-rate risks and experimental CTM.
+- After an upgrade, the relaunched UI does not leave a root `runuser` as parent.
 
 ### Fixed
 
-- Los tests del paquete vuelven a correr en Python 3.8, así Focal puede construir en el PPA.
+- Package tests run again on Python 3.8, so Focal can build on the PPA.
 
 ## [0.7.8] - 2026-12-29
 
 ### Changed
 
-- El motor pasa a vivir en el paquete `display_contrast/` (`cli`, `ui`, `mutter`, `state`, `tone`, `session`, `tray`). `display-contrast.py` queda como entrada.
-- Man pages en inglés y español (`display-contrast.1`).
+- The engine now lives in the `display_contrast/` package (`cli`, `ui`, `mutter`, `state`, `tone`, `session`, `tray`). `display-contrast.py` remains the entry point.
+- Man pages in English and Spanish (`display-contrast.1`).
 
 ### Added
 
-- Tests de `tone_map` / `clamp_gamma` (gamma 0 y negativo) y `apply` con Mutter mockeado.
+- Tests for `tone_map` / `clamp_gamma` (gamma 0 and negative) and `apply` with mocked Mutter.
 
 ## [0.7.7] - 2026-12-29
 
 ### Changed
 
-- Al actualizar o reinstalar el `.deb`, si la UI de sistema ya estaba abierta se cierra y se relanza como el usuario de la sesión (también si `apt` corrió con `sudo`).
-- Al desinstalar el paquete se cierra esa UI de sistema.
+- When updating or reinstalling the `.deb`, if the system UI was already open it is closed and relaunched as the session user (also if `apt` ran with `sudo`).
+- Uninstalling the package closes that system UI.
 
 ## [0.7.6] - 2026-12-28
 
 ### Changed
 
-- El classifier de PyPI documenta `LicenseRef-alanjmrt94-NDNS` (source-available).
+- The PyPI classifier documents `LicenseRef-alanjmrt94-NDNS` (source-available).
 
 ## [0.7.5] - 2026-12-28
 
 ### Changed
 
-- CI: `permissions: contents: read`, checkout pineado, `persist-credentials: false`.
-- CI compila `i18n.py`, prueba el help en ES/EN, rechaza `--night-light` inválido y pinea `ruff==0.6.9`.
+- CI: `permissions: contents: read`, pinned checkout, `persist-credentials: false`.
+- CI compiles `i18n.py`, tests help in ES/EN, rejects invalid `--night-light` and pins `ruff==0.6.9`.
 
 ## [0.7.4] - 2026-12-28
 
 ### Changed
 
-- Series de upload PPA: se suma `stonking`.
+- PPA upload series: add `stonking`.
 
 ## [0.7.3] - 2026-12-28
 
 ### Fixed
 
-- `--night-light` no numérico termina con código 2 y un mensaje claro, sin traceback.
+- Non-numeric `--night-light` exits with code 2 and a clear message, without a traceback.
 
 ## [0.7.2] - 2026-12-28
 
 ### Fixed
 
-- Al apagar Gammastep se usa `pkill -x`; ya no hay un `pkill -f` amplio.
+- Turning Gammastep off uses `pkill -x`; there is no longer a broad `pkill -f`.
 
 ## [0.7.1] - 2026-12-28
 
 ### Fixed
 
-- El autostart usa el binario de esta instalación, no el primer `display-contrast` del `PATH`.
-- `Exec=` queda citado si la ruta tiene espacios u otros caracteres reservados.
+- Autostart uses this install’s binary, not the first `display-contrast` on `PATH`.
+- `Exec=` is quoted if the path has spaces or other reserved characters.
 
 ## [0.7.0] - 2026-12-28
 
 ### Added
 
-- UI y CLI en español e inglés. Default `auto` (locale). Forzar con `--lang auto|es|en` o `UI_LANG`.
-- Catálogo `i18n.py` instalado junto al motor.
+- UI and CLI in Spanish and English. Default `auto` (locale). Force with `--lang auto|es|en` or `UI_LANG`.
+- `i18n.py` catalog installed next to the engine.
 
 ## [0.6.4] - 2026-12-28
 
 ### Fixed
 
-- Empaquetado PPA: `debhelper-compat` 12 para que Focal pueda instalar las Build-Depends.
-- El build en Launchpad declara `python3` y `python3-dbus`, necesarios para `dh_auto_test`.
+- PPA packaging: `debhelper-compat` 12 so Focal can install the Build-Depends.
+- The Launchpad build declares `python3` and `python3-dbus`, needed for `dh_auto_test`.
 
 ### Changed
 
-- El helper multi-serie `scripts/ppa-release-series.sh` queda local; no se versiona en el árbol público.
+- The multi-series helper `scripts/ppa-release-series.sh` stays local; it is not versioned in the public tree.
 
 ## [0.6.3] - 2026-12-28
 
 ### Added
 
-- Preset de fábrica `lift`: más brillo y aclarado de oscuros.
-- Slider de backlight de 1% junto a `+`/`−`.
-- Al Guardar se muestra `cambios guardados` a la izquierda.
+- Factory preset `lift`: more brightness and lifted shadows.
+- Backlight slider in 1% steps next to `+`/`−`.
+- On Save, `changes saved` is shown on the left.
 
 ### Fixed
 
-- Lista y textos de presets de fábrica; valores de Mas contraste, Colores vivos, Luz de día, Extremo y Cine.
-- El tinte se aplica como ganancia de color, para que día frío y noche cálida no se inviertan en tema oscuro.
-- Backlight en la escala de GNOME (`SetBacklight`), sincronizado con las teclas. `+`/`−` redondean a decenas, salvo 1%.
-- El brillo se autoguarda. Cancelar restaura el último color guardado y cierra la ventana.
-- La primera apertura respeta iniciar minimizado; un segundo arranque reabre la ventana.
-- Al reinstalar o cambiar de versión se reinstalan los presets de fábrica.
+- Factory preset list and texts; values for More contrast, Vivid colors, Daylight, Extreme and Cinema.
+- Tint is applied as color gain, so cool day and warm night are not inverted on a dark theme.
+- Backlight on the GNOME scale (`SetBacklight`), synced with the keys. `+`/`−` round to tens, except 1%.
+- Brightness autosaves. Cancel restores the last saved color and closes the window.
+- First open honors start minimized; a second start reopens the window.
+- Reinstalling or changing version reinstalls factory presets.
 
 ### Changed
 
-- Defaults de configuración: opciones de sesión tildadas y Gammastep en `together`.
+- Config defaults: session options checked and Gammastep in `together`.
 
 ## [0.6.2] - 2026-12-28
 
 ### Fixed
 
-- Modo Gammastep `together`: Guardar ya no recompone la LUT sobre la salida anterior. Si Gammastep no está corriendo, se aplica la curva propia sin acumular tinte.
+- Gammastep `together` mode: Save no longer recomposes the LUT on top of the previous output. If Gammastep is not running, the own curve is applied without stacking tint.
 
 ## [0.6.1] - 2026-12-28
 
 ### Added
 
-- Modo Gammastep: `together` (componer contraste sobre su temperatura), `override` (display-contrast manda) y `disable` (apagar autostart y proceso).
-- CLI `display-contrast gammastep together|override|disable|status` y combo en Configuración.
+- Gammastep mode: `together` (compose contrast over its temperature), `override` (display-contrast wins) and `disable` (turn off autostart and process).
+- CLI `display-contrast gammastep together|override|disable|status` and a combo in Settings.
 
 ### Fixed
 
-- Bandeja: se elige el backend AppIndicator según escritorio, serie Ubuntu y paquetes instalados.
-- En GNOME se prioriza AyatanaAppIndicator3 (dbusmenu). El backend Glib ya no se carga primero: no exporta `com.canonical.dbusmenu` y el icono no abre menú.
-- `doctor` ignora autostart deshabilitado (`Hidden` / `X-GNOME-Autostart-enabled=false`) y ya no marca EasyEffects como competidor de LUT.
+- Tray: the AppIndicator backend is chosen by desktop, Ubuntu series and installed packages.
+- On GNOME, AyatanaAppIndicator3 (dbusmenu) is preferred. The Glib backend is no longer loaded first: it does not export `com.canonical.dbusmenu` and the icon does not open a menu.
+- `doctor` ignores disabled autostart (`Hidden` / `X-GNOME-Autostart-enabled=false`) and no longer marks EasyEffects as a LUT competitor.
 
 ### Changed
 
-- En GNOME la bandeja recomienda `gir1.2-ayatanaappindicator3-0.1`. El paquete Glib queda de respaldo.
+- On GNOME the tray recommends `gir1.2-ayatanaappindicator3-0.1`. The Glib package remains a fallback.
 
 ## [0.5.1] - 2026-11-24
 
 ### Fixed
 
-- Restore al login: ya no reporta éxito si ningún CRTC recibió la LUT.
-- Espera Mutter hasta que haya gamma legible; reintentos y reapply diferido (8 s / 20 s).
-- `Exec=` de autostart usa `resolve_wrapper()` (compatible con instalación FHS `/usr`).
+- Restore at login: no longer reports success if no CRTC received the LUT.
+- Wait for Mutter until gamma is readable; retries and delayed reapply (8 s / 20 s).
+- Autostart `Exec=` uses `resolve_wrapper()` (compatible with FHS `/usr` install).
 
 ### Added
 
-- `display-contrast doctor` y estado de autostart / último restore en la pestaña Configuración.
-- `scripts/ppa-release-series.sh` y targets `ppa-series` / `ppa-series-upload` (sin dput automático).
+- `display-contrast doctor` and autostart / last restore status on the Settings tab.
+- `scripts/ppa-release-series.sh` and `ppa-series` / `ppa-series-upload` targets (no automatic dput).
 
 ### Changed
 
-- Licencia: de MIT a **LicenseRef-alanjmrt94-NDNS** (uso y redistribución sin modificar; sin venta ni derivados).
-- Repo público: `.cursor/` fuera de git; CI con check de docs sanitizadas.
+- License: from MIT to **LicenseRef-alanjmrt94-NDNS** (use and redistribution without modification; no sale or derivatives).
+- Public repo: `.cursor/` out of git; CI with sanitized-docs check.
 
 ## [0.5.0] - 2026-10-11
 
 ### Added
 
-- Empaquetado local: `Makefile`, `packaging/ubuntu/install.sh`, `.desktop`.
-- Scaffold Debian para PPA `ppa:alanjmrt94/ubuntu-tools` (`debian/`, `make deb-src` / `sign`).
-- Documentación bilingüe (`README.md`, `README-es.md`), `docs/`, `.cursor/` (reglas, docs, planes).
-- `VERSION` / `--version`, licencia (luego cambiada en 0.5.1), clave pública GPG en `keys/`.
-- CI scaffold (GitHub Actions) sin remoto activo.
+- Local packaging: `Makefile`, `packaging/ubuntu/install.sh`, `.desktop`.
+- Debian scaffold for PPA `ppa:alanjmrt94/ubuntu-tools` (`debian/`, `make deb-src` / `sign`).
+- Bilingual documentation (`README.md`, `README-es.md`), `docs/`, `.cursor/` (rules, docs, plans).
+- `VERSION` / `--version`, license (later changed in 0.5.1), public GPG key in `keys/`.
+- CI scaffold (GitHub Actions) with no active remote.
 
 ### Notes
 
-- Motor funcional (UI GTK, presets, autostart, backlight, experimentales) ya presente antes de esta versión de empaquetado.
+- Working engine (GTK UI, presets, autostart, backlight, experimentals) already present before this packaging version.

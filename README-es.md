@@ -103,6 +103,10 @@ Si esta herramienta te sirve, podés apoyar el trabajo acá:
 
 [https://cafecito.app/alanjmrt94](https://cafecito.app/alanjmrt94)
 
+## Novedades
+
+Todas las versiones, cambios y correcciones: **[CHANGELOG-es.md](CHANGELOG-es.md)**. Inglés: [CHANGELOG.md](CHANGELOG.md).
+
 ## Licencia
 
 [LicenseRef-alanjmrt94-NDNS](LICENSE) — Copyright (c) 2025-2026 alanjmrt94.

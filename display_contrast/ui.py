@@ -1,4 +1,5 @@
 """Diálogo GTK."""
+
 from __future__ import annotations
 
 import json
@@ -67,7 +68,6 @@ from display_contrast.session import (
     cmd_tools,
 )
 from display_contrast.tray import (
-
     _sanitize_gtk_modules_for_wayland,
     acquire_ui_lock,
     load_tray_indicator_backend,
@@ -339,9 +339,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
                     update_status()
                     applied_ok = True
                 except Exception as exc:
-                    status.set_markup(
-                        f"<b>Vista previa:</b> error al aplicar LUT\n{exc}"
-                    )
+                    status.set_markup(f"<b>Vista previa:</b> error al aplicar LUT\n{exc}")
                 if not state["preview_pending"]:
                     break
         finally:
@@ -414,9 +412,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
         nonlocal all_p
         all_p = merged_presets()
         clear_radios()
-        rb_custom = Gtk.RadioButton.new_with_label_from_widget(
-            None, "Personalizado (deslizadores)"
-        )
+        rb_custom = Gtk.RadioButton.new_with_label_from_widget(None, "Personalizado (deslizadores)")
         radios["custom"] = rb_custom
         radio_box.pack_start(rb_custom, False, False, 0)
         group = rb_custom
@@ -592,9 +588,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
 
     def on_save_preset(_btn=None) -> None:
         dialog = Gtk.Dialog(title=t("save_preset_title"), transient_for=win, modal=True)
-        dialog.add_buttons(
-            t("cancel"), Gtk.ResponseType.CANCEL, t("save"), Gtk.ResponseType.OK
-        )
+        dialog.add_buttons(t("cancel"), Gtk.ResponseType.CANCEL, t("save"), Gtk.ResponseType.OK)
         box = dialog.get_content_area()
         box.set_spacing(8)
         box.set_border_width(10)
@@ -789,9 +783,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
     exp_scroll, exp_box = make_tab_scroll()
     notebook.append_page(exp_scroll, Gtk.Label(label=t("tab_exp")))
 
-    exp_intro = Gtk.Label(
-        label=t("exp_intro")
-    )
+    exp_intro = Gtk.Label(label=t("exp_intro"))
     exp_intro.set_line_wrap(True)
     exp_intro.set_xalign(0)
     exp_box.pack_start(exp_intro, False, False, 0)
@@ -900,18 +892,14 @@ def cmd_ui(start_minimized: bool = False) -> int:
     tone_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
     tone_box.set_border_width(8)
     tone_frame.add(tone_box)
-    tone_hint = Gtk.Label(
-        label=t("tone_hint")
-    )
+    tone_hint = Gtk.Label(label=t("tone_hint"))
     tone_hint.set_line_wrap(True)
     tone_hint.set_xalign(0)
     tone_box.pack_start(tone_hint, False, False, 0)
 
     exp_scales: dict[str, Gtk.Scale] = {}
 
-    def make_exp_slider(
-        key: str, title: str, lo: float, hi: float, step: float
-    ) -> None:
+    def make_exp_slider(key: str, title: str, lo: float, hi: float, step: float) -> None:
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         lab = Gtk.Label(label=title)
         lab.set_width_chars(10)
@@ -1105,9 +1093,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
 
     cfg_scroll, cfg_box = make_tab_scroll()
     notebook.append_page(cfg_scroll, Gtk.Label(label=t("tab_cfg")))
-    cfg_intro = Gtk.Label(
-        label=t("cfg_intro")
-    )
+    cfg_intro = Gtk.Label(label=t("cfg_intro"))
     cfg_intro.set_line_wrap(True)
     cfg_intro.set_xalign(0)
     cfg_box.pack_start(cfg_intro, False, False, 0)
@@ -1117,17 +1103,13 @@ def cmd_ui(start_minimized: bool = False) -> int:
     chk_min = Gtk.CheckButton(label=t("start_min"))
     chk_tray = Gtk.CheckButton(label=t("close_tray"))
     chk_start.set_active(bool(snapshot.get("start_on_login", True)))
-    chk_apply.set_active(
-        bool(snapshot.get("apply_on_login", snapshot.get("persist", True)))
-    )
+    chk_apply.set_active(bool(snapshot.get("apply_on_login", snapshot.get("persist", True))))
     chk_min.set_active(bool(snapshot.get("start_minimized", True)))
     chk_tray.set_active(bool(snapshot.get("close_to_tray", True)))
     gammastep_combo = Gtk.ComboBoxText()
     for mode_id in GAMMASTEP_MODES:
         gammastep_combo.append(mode_id, gammastep_mode_label(mode_id))
-    gammastep_combo.set_active_id(
-        normalize_gammastep_mode(snapshot.get("gammastep_mode"))
-    )
+    gammastep_combo.set_active_id(normalize_gammastep_mode(snapshot.get("gammastep_mode")))
     for w, hint in (
         (chk_start, t("hint_start")),
         (chk_apply, t("hint_apply")),
@@ -1143,17 +1125,13 @@ def cmd_ui(start_minimized: bool = False) -> int:
 
     cfg_box.pack_start(Gtk.Label(label="Gammastep", xalign=0), False, False, 0)
     cfg_box.pack_start(gammastep_combo, False, False, 0)
-    gammastep_hint = Gtk.Label(
-        label=t("gs_hint")
-    )
+    gammastep_hint = Gtk.Label(label=t("gs_hint"))
     gammastep_hint.set_line_wrap(True)
     gammastep_hint.set_xalign(0)
     gammastep_hint.get_style_context().add_class("dim-label")
     cfg_box.pack_start(gammastep_hint, False, False, 0)
 
-    cfg_note = Gtk.Label(
-        label=t("tray_note")
-    )
+    cfg_note = Gtk.Label(label=t("tray_note"))
     cfg_note.set_line_wrap(True)
     cfg_note.set_xalign(0)
     cfg_box.pack_start(cfg_note, False, False, 0)
@@ -1216,9 +1194,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
             "start_on_login": chk_start.get_active(),
             "start_minimized": chk_min.get_active(),
             "close_to_tray": chk_tray.get_active(),
-            "gammastep_mode": normalize_gammastep_mode(
-                gammastep_combo.get_active_id()
-            ),
+            "gammastep_mode": normalize_gammastep_mode(gammastep_combo.get_active_id()),
             "exp_rgb_r": state["rgb_r"],
             "exp_rgb_g": state["rgb_g"],
             "exp_rgb_b": state["rgb_b"],
@@ -1236,12 +1212,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
         refresh_cfg_status()
 
     def tray_wanted() -> bool:
-        return (
-            chk_tray.get_active()
-            or chk_min.get_active()
-            or start_minimized
-            or hide_on_start
-        )
+        return chk_tray.get_active() or chk_min.get_active() or start_minimized or hide_on_start
 
     def hide_to_tray() -> None:
         ensure_tray()
@@ -1259,9 +1230,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
         result["alive"] = False
         if restore:
             apply_from_dict(snapshot, save=False, preset=snapshot.get("preset"))
-            STATE_FILE.write_text(
-                json.dumps(snapshot, indent=2) + "\n", encoding="utf-8"
-            )
+            STATE_FILE.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
             remember_backlight()
             ensure_session_hooks(snapshot)
             result["ok"] = False
@@ -1339,9 +1308,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
         """Vuelve al último color guardado. El backlight se autoguarda aparte."""
         apply_from_dict(snapshot, save=False, preset=snapshot.get("preset"))
         schedule_lut_settle()
-        STATE_FILE.write_text(
-            json.dumps(snapshot, indent=2) + "\n", encoding="utf-8"
-        )
+        STATE_FILE.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
         remember_backlight()
         enforce_gammastep_policy(snapshot.get("gammastep_mode"))
         ensure_session_hooks(snapshot)
@@ -1383,9 +1350,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
             )
             chk_min.set_active(bool(snapshot.get("start_minimized", True)))
             chk_tray.set_active(bool(snapshot.get("close_to_tray", True)))
-            gammastep_combo.set_active_id(
-                normalize_gammastep_mode(snapshot.get("gammastep_mode"))
-            )
+            gammastep_combo.set_active_id(normalize_gammastep_mode(snapshot.get("gammastep_mode")))
         finally:
             state["syncing"] = False
         refresh_bl_controls()
@@ -1495,9 +1460,7 @@ def cmd_ui(start_minimized: bool = False) -> int:
             refresh_bl_controls()
             update_status()
             live = backlight_percent()
-            if live is not None and (
-                before is None or abs(float(before) - float(live)) >= 0.5
-            ):
+            if live is not None and (before is None or abs(float(before) - float(live)) >= 0.5):
                 remember_backlight()
         return True
 
@@ -1556,4 +1519,3 @@ def cmd_ui(start_minimized: bool = False) -> int:
     else:
         print(t("saved_cancel"))
     return 0
-

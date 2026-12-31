@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Punto de entrada instalado: delega al paquete display_contrast."""
+
 from __future__ import annotations
 
 import sys

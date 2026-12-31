@@ -103,6 +103,10 @@ If this tool helps you, you can support the work here:
 
 [https://cafecito.app/alanjmrt94](https://cafecito.app/alanjmrt94)
 
+## Changelog
+
+All versions, changes and fixes: **[CHANGELOG.md](CHANGELOG.md)**. Spanish notes: [CHANGELOG-es.md](CHANGELOG-es.md).
+
 ## License
 
 [LicenseRef-alanjmrt94-NDNS](LICENSE) — Copyright (c) 2025-2026 alanjmrt94.

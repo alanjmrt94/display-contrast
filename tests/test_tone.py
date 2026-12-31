@@ -1,4 +1,5 @@
 """Tests de tone_map, clamp_gamma y LUT (sin Mutter)."""
+
 from __future__ import annotations
 
 import math

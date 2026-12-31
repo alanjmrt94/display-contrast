@@ -31,19 +31,31 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --prefix)
-      PREFIX="${2:-}"
-      [[ -n "$PREFIX" ]] || { echo "falta valor de --prefix" >&2; exit 1; }
-      shift 2
-      ;;
-    --autostart) AUTOSTART=1; shift ;;
-    --uninstall) UNINSTALL=1; shift ;;
-    -h|--help) usage; exit 0 ;;
-    *)
-      echo "opción desconocida: $1" >&2
-      usage >&2
+  --prefix)
+    PREFIX="${2:-}"
+    [[ -n "$PREFIX" ]] || {
+      echo "falta valor de --prefix" >&2
       exit 1
-      ;;
+    }
+    shift 2
+    ;;
+  --autostart)
+    AUTOSTART=1
+    shift
+    ;;
+  --uninstall)
+    UNINSTALL=1
+    shift
+    ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    echo "opción desconocida: $1" >&2
+    usage >&2
+    exit 1
+    ;;
   esac
 done
 
@@ -77,9 +89,18 @@ install_all() {
   local ver="${ROOT}/VERSION"
   local desktop_src="${ROOT}/packaging/desktop/${APP}.desktop"
 
-  [[ -x "$wrapper" || -f "$wrapper" ]] || { echo "falta $wrapper" >&2; exit 1; }
-  [[ -f "$py" ]] || { echo "falta $py" >&2; exit 1; }
-  [[ -f "$desktop_src" ]] || { echo "falta $desktop_src" >&2; exit 1; }
+  [[ -x "$wrapper" || -f "$wrapper" ]] || {
+    echo "falta $wrapper" >&2
+    exit 1
+  }
+  [[ -f "$py" ]] || {
+    echo "falta $py" >&2
+    exit 1
+  }
+  [[ -f "$desktop_src" ]] || {
+    echo "falta $desktop_src" >&2
+    exit 1
+  }
 
   install -d -m 755 "${BIN_DIR}"
   install -d -m 755 "${SHARE_APP}"
@@ -111,10 +132,10 @@ install_all() {
   {
     echo "[Desktop Entry]"
     echo "Type=Application"
-    echo "Name=Contraste y color"
-    echo "Name[en]=Display Contrast"
-    echo "Comment=Ajuste nativo de contraste y color (GNOME Mutter)"
-    echo "Comment[en]=Native contrast and color adjustment (GNOME Mutter)"
+    echo "Name=Display Contrast"
+    echo "Name[es]=Contraste y color"
+    echo "Comment=Native contrast and color adjustment (GNOME Mutter)"
+    echo "Comment[es]=Ajuste nativo de contraste y color (GNOME Mutter)"
     echo "Exec=\"${BIN_DEST}\""
     echo "Icon=preferences-color"
     echo "Terminal=false"
@@ -129,8 +150,10 @@ install_all() {
     {
       echo "[Desktop Entry]"
       echo "Type=Application"
-      echo "Name=Contraste y color"
-      echo "Comment=Abre el ajuste de contraste"
+      echo "Name=Display Contrast"
+      echo "Name[es]=Contraste y color"
+      echo "Comment=Opens the contrast adjustment"
+      echo "Comment[es]=Abre el ajuste de contraste"
       echo "Exec=\"${BIN_DEST}\""
       echo "Icon=preferences-color"
       echo "Terminal=false"

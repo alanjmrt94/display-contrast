@@ -1,4 +1,5 @@
 """CLI argparse y comandos de texto."""
+
 from __future__ import annotations
 
 import argparse
@@ -20,7 +21,6 @@ from display_contrast.const import (
     __version__,
     normalize_gammastep_mode,
     preset_label,
-    tool_label,
 )
 from display_contrast.tone import clamp_gamma
 from display_contrast.state import (
@@ -67,10 +67,14 @@ from display_contrast.tray import (
 )
 from display_contrast.ui import cmd_ui
 
+
 def cmd_status() -> int:
     st = load_state()
     wrapper = resolve_wrapper()
-    yn = lambda flag: t("yes") if flag else t("no")
+
+    def yn(flag: bool) -> str:
+        return t("yes") if flag else t("no")
+
     print(
         tf(
             "status_line1",
@@ -151,6 +155,7 @@ def cmd_status() -> int:
         ok = shutil.which(bin_name) or (fb and shutil.which(fb))
         print(tf("tool_line", key=key, ok="OK" if ok else t("missing"), bin=bin_name))
     return 0
+
 
 def cmd_doctor() -> int:
     """Diagnóstico de sesión Mutter, hooks y posibles conflictos."""
@@ -249,7 +254,9 @@ def cmd_doctor() -> int:
             print(t("restore_fail"))
             issues += 1
 
-    yn = lambda flag: t("yes") if flag else t("no")
+    def yn(flag: bool) -> str:
+        return t("yes") if flag else t("no")
+
     mode = normalize_gammastep_mode(load_state().get("gammastep_mode"))
     print(
         tf(
@@ -283,6 +290,7 @@ def cmd_doctor() -> int:
     print(t("doctor_ok"))
     return 0
 
+
 def cmd_preset(name: str) -> int:
     all_p = merged_presets()
     if name not in all_p:
@@ -314,6 +322,7 @@ def cmd_preset(name: str) -> int:
     print(tf("preset_applied", label=preset_label(name, p), name=name))
     print(t("preset_login"))
     return 0
+
 
 def cmd_bright(spec: str) -> int:
     """spec: 40% | +5 | -5 | get  (porcentaje; +/- relativo)"""
@@ -352,6 +361,7 @@ def cmd_bright(spec: str) -> int:
     print(t("bl_unread"), file=sys.stderr)
     return 1
 
+
 def cmd_preset_save(name: str | None) -> int:
     customs = load_custom_presets()
     raw = (name or "").strip()
@@ -379,6 +389,7 @@ def cmd_preset_save(name: str | None) -> int:
     print(tf("custom_saved", name=raw))
     return 0
 
+
 def cmd_preset_delete(name: str) -> int:
     customs = load_custom_presets()
     if name not in customs:
@@ -389,6 +400,7 @@ def cmd_preset_delete(name: str) -> int:
     print(tf("deleted", name=name))
     return 0
 
+
 def cmd_persist(enabled: bool) -> int:
     st = load_state()
     st["apply_on_login"] = enabled
@@ -397,6 +409,7 @@ def cmd_persist(enabled: bool) -> int:
     ensure_session_hooks(st)
     print(tf("persist_state", state=t("enabled") if enabled else t("disabled")))
     return 0
+
 
 def main() -> int:
     pre = argparse.ArgumentParser(add_help=False)
@@ -541,15 +554,9 @@ def main() -> int:
     if args.cmd == "set":
         st = load_state()
         contrast = args.contrast if args.contrast is not None else float(st["contrast"])
-        gamma = clamp_gamma(
-            args.gamma if args.gamma is not None else float(st["gamma"])
-        )
-        brightness = (
-            args.brightness if args.brightness is not None else float(st["brightness"])
-        )
-        saturation = (
-            args.saturation if args.saturation is not None else float(st["saturation"])
-        )
+        gamma = clamp_gamma(args.gamma if args.gamma is not None else float(st["gamma"]))
+        brightness = args.brightness if args.brightness is not None else float(st["brightness"])
+        saturation = args.saturation if args.saturation is not None else float(st["saturation"])
         tint = args.tint if args.tint is not None else float(st.get("tint", 0.0))
         nl = st.get("night_light")
         if args.night_light is not None:
@@ -587,4 +594,3 @@ def main() -> int:
         )
         return 0
     return 1
-

@@ -4,12 +4,12 @@
 set -e
 
 case "$1" in
-  configure)
-    helper=/usr/share/display-contrast/restart-running-ui
-    if [ -x "$helper" ]; then
-      "$helper" || true
-    fi
-    ;;
+configure)
+  helper=/usr/share/display-contrast/restart-running-ui
+  if [ -x "$helper" ]; then
+    "$helper" || true
+  fi
+  ;;
 esac
 
 #DEBHELPER#

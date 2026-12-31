@@ -1,4 +1,5 @@
 """Autostart, restore y convivencia con Gammastep."""
+
 from __future__ import annotations
 
 import os
@@ -37,6 +38,7 @@ from display_contrast.mutter import (
     wait_for_mutter,
 )
 
+
 def resolve_wrapper() -> Path:
     """Binario a usar en Exec= de autostart (instalación actual, no PATH)."""
     # Desarrollo: wrapper al lado del .py (repo).
@@ -56,23 +58,21 @@ def resolve_wrapper() -> Path:
         return Path(which).resolve()
     return local
 
+
 def desktop_exec_quote(value: str) -> str:
     """Cita un token de Exec= si tiene espacios u otros caracteres reservados."""
     text = str(value)
-    if text and not any(ch in text for ch in ' \t\n"\'\\><~|&;$*?#`()'):
+    if text and not any(ch in text for ch in " \t\n\"'\\><~|&;$*?#`()"):
         return text
-    escaped = (
-        text.replace("\\", "\\\\")
-        .replace('"', '\\"')
-        .replace("`", "\\`")
-        .replace("$", "\\$")
-    )
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"').replace("`", "\\`").replace("$", "\\$")
     return f'"{escaped}"'
+
 
 def desktop_exec_line(wrapper: Path, *args: str) -> str:
     parts = [desktop_exec_quote(str(wrapper))]
     parts.extend(desktop_exec_quote(arg) for arg in args)
     return " ".join(parts)
+
 
 def append_restore_log(ok: bool, message: str) -> None:
     """Registro corto del último restore (UI / doctor)."""
@@ -89,18 +89,18 @@ def append_restore_log(ok: bool, message: str) -> None:
     except OSError:
         pass
 
+
 def read_last_restore_log() -> str | None:
     if not RESTORE_LOG.is_file():
         return None
     try:
         lines = [
-            ln.strip()
-            for ln in RESTORE_LOG.read_text(encoding="utf-8").splitlines()
-            if ln.strip()
+            ln.strip() for ln in RESTORE_LOG.read_text(encoding="utf-8").splitlines() if ln.strip()
         ]
         return lines[-1] if lines else None
     except OSError:
         return None
+
 
 def autostart_entry_enabled(path: Path) -> bool:
     """True si el .desktop de autostart no está oculto ni desactivado."""
@@ -122,6 +122,7 @@ def autostart_entry_enabled(path: Path) -> bool:
         return False
     return (not hidden) and enabled
 
+
 def list_color_competitors() -> list[str]:
     """Nombres de .desktop activos en autostart que pueden pisar el LUT."""
     found: list[str] = []
@@ -141,8 +142,10 @@ def list_color_competitors() -> list[str]:
             found.append(path.name)
     return found
 
+
 def gammastep_installed() -> bool:
     return bool(shutil.which("gammastep") or shutil.which("gammastep-indicator"))
+
 
 def gammastep_running() -> bool:
     try:
@@ -152,12 +155,11 @@ def gammastep_running() -> bool:
     except (subprocess.CalledProcessError, FileNotFoundError):
         pass
     try:
-        out = subprocess.check_output(
-            ["pgrep", "-f", "gammastep-indicator"], text=True
-        )
+        out = subprocess.check_output(["pgrep", "-f", "gammastep-indicator"], text=True)
         return bool(out.strip())
     except (subprocess.CalledProcessError, FileNotFoundError):
         return False
+
 
 def _write_gammastep_autostart(enabled: bool) -> None:
     """Crea o actualiza el override de usuario del autostart de Gammastep."""
@@ -185,9 +187,7 @@ def _write_gammastep_autostart(enabled: bool) -> None:
             lines.append(f"Hidden={'false' if enabled else 'true'}")
             seen_hidden = True
         elif key == "x-gnome-autostart-enabled":
-            lines.append(
-                f"X-GNOME-Autostart-enabled={'true' if enabled else 'false'}"
-            )
+            lines.append(f"X-GNOME-Autostart-enabled={'true' if enabled else 'false'}")
             seen_enabled = True
         else:
             lines.append(raw)
@@ -196,6 +196,7 @@ def _write_gammastep_autostart(enabled: bool) -> None:
     if not seen_enabled:
         lines.append(f"X-GNOME-Autostart-enabled={'true' if enabled else 'false'}")
     GAMMASTEP_AUTOSTART.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
 
 def stop_gammastep(*, reset_ramps: bool = True) -> None:
     """Detiene Gammastep del usuario; opcionalmente resetea las rampas."""
@@ -219,6 +220,7 @@ def stop_gammastep(*, reset_ramps: bool = True) -> None:
     _TOGETHER_CACHE["base"].clear()
     _TOGETHER_CACHE["written"].clear()
 
+
 def enforce_gammastep_policy(mode: str | None = None) -> str:
     """Aplica el modo elegido: juntos / override / deshabilitar."""
     mode = normalize_gammastep_mode(
@@ -241,6 +243,7 @@ def enforce_gammastep_policy(mode: str | None = None) -> str:
     _TOGETHER_CACHE["mode"] = mode
     return mode
 
+
 def _write_autostart_desktop(
     path: Path, *, name: str, comment: str, exec_line: str, delay: int
 ) -> None:
@@ -261,6 +264,7 @@ Categories=Settings;
         encoding="utf-8",
     )
 
+
 def ensure_autostart(enabled: bool) -> None:
     """Compat: solo la opción «aplicar configuración al inicio»."""
     st = load_state()
@@ -268,6 +272,7 @@ def ensure_autostart(enabled: bool) -> None:
     st["persist"] = bool(enabled)
     save_state(st)
     ensure_session_hooks(load_state())
+
 
 def ensure_session_hooks(st: dict | None = None) -> None:
     """Dos .desktop separados: restaurar LUT vs abrir el programa."""
@@ -304,6 +309,7 @@ def ensure_session_hooks(st: dict | None = None) -> None:
     elif AUTOSTART_APP.is_file():
         AUTOSTART_APP.unlink()
 
+
 def _apply_saved_state(st: dict, *, save: bool) -> int:
     return apply(
         contrast=float(st.get("contrast", 1.0)),
@@ -324,6 +330,7 @@ def _apply_saved_state(st: dict, *, save: bool) -> int:
         shadows=float(st.get("exp_shadows", 0.0)),
         save=save,
     )
+
 
 def cmd_restore() -> int:
     """Reaplica LUT al login con reintentos y pasadas diferidas."""
@@ -405,6 +412,7 @@ def cmd_restore() -> int:
 
     return 0
 
+
 def cmd_tools(name: str | None) -> int:
     if name is None or name == "list":
         for key, meta in TOOLS.items():
@@ -428,6 +436,7 @@ def cmd_tools(name: str | None) -> int:
     print(tf("launched", path=bin_path))
     return 0
 
+
 def _desktop_exec_line(path: Path) -> str | None:
     if not path.is_file():
         return None
@@ -438,4 +447,3 @@ def _desktop_exec_line(path: Path) -> str | None:
     except OSError:
         return None
     return None
-

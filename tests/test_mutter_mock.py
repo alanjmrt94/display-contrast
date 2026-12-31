@@ -1,4 +1,5 @@
 """Apply con Mutter mockeado (sin D-Bus real de sesión)."""
+
 from __future__ import annotations
 
 import unittest
@@ -39,9 +40,7 @@ class ApplyMockTests(unittest.TestCase):
     def test_apply_writes_gamma_on_active_crtc(self) -> None:
         fake = FakeDisplayConfig()
         # Varios context managers en un solo with: compatible con Python 3.8 (Focal).
-        with mock.patch(
-            "display_contrast.mutter.mutter", return_value=fake
-        ), mock.patch(
+        with mock.patch("display_contrast.mutter.mutter", return_value=fake), mock.patch(
             "display_contrast.session.gammastep_running", return_value=False
         ), mock.patch(
             "display_contrast.session.enforce_gammastep_policy",
@@ -68,9 +67,7 @@ class ApplyMockTests(unittest.TestCase):
             raise RuntimeError("no gamma")
 
         fake.SetCrtcGamma = boom  # type: ignore[method-assign]
-        with mock.patch(
-            "display_contrast.mutter.mutter", return_value=fake
-        ), mock.patch(
+        with mock.patch("display_contrast.mutter.mutter", return_value=fake), mock.patch(
             "display_contrast.session.gammastep_running", return_value=False
         ), mock.patch(
             "display_contrast.mutter.load_state",
@@ -94,33 +91,29 @@ class ApplyMockTests(unittest.TestCase):
             order.append("night")
             return True
 
-        with mock.patch(
-            "display_contrast.mutter.mutter", return_value=fake
-        ), mock.patch(
+        with mock.patch("display_contrast.mutter.mutter", return_value=fake), mock.patch(
             "display_contrast.session.gammastep_running", return_value=False
         ), mock.patch(
             "display_contrast.mutter.load_state",
             return_value={"gammastep_mode": "override"},
-        ), mock.patch(
-            "display_contrast.mutter.set_night_light", side_effect=track_night
-        ):
+        ), mock.patch("display_contrast.mutter.set_night_light", side_effect=track_night):
             apply(night_light=False, save=False)
         self.assertEqual(order[:2], ["night", "gamma"])
 
 
 class NightLightTests(unittest.TestCase):
     def test_skip_when_already_disabled(self) -> None:
-        with mock.patch(
-            "display_contrast.mutter._gsettings_get", return_value="false"
-        ), mock.patch("display_contrast.mutter.subprocess.run") as run:
+        with mock.patch("display_contrast.mutter._gsettings_get", return_value="false"), mock.patch(
+            "display_contrast.mutter.subprocess.run"
+        ) as run:
             changed = set_night_light(False)
         self.assertFalse(changed)
         run.assert_not_called()
 
     def test_disable_when_enabled(self) -> None:
-        with mock.patch(
-            "display_contrast.mutter._gsettings_get", return_value="true"
-        ), mock.patch("display_contrast.mutter.subprocess.run") as run:
+        with mock.patch("display_contrast.mutter._gsettings_get", return_value="true"), mock.patch(
+            "display_contrast.mutter.subprocess.run"
+        ) as run:
             changed = set_night_light(False)
         self.assertTrue(changed)
         run.assert_called()
@@ -140,13 +133,9 @@ class LutSettleTests(unittest.TestCase):
         def reapply() -> None:
             calls["n"] += 1
 
-        with mock.patch(
-            "display_contrast.mutter.wait_for_gamma_stable"
-        ), mock.patch(
+        with mock.patch("display_contrast.mutter.wait_for_gamma_stable"), mock.patch(
             "display_contrast.mutter.gamma_fingerprint", return_value=(1, 2, 3, 4)
-        ), mock.patch(
-            "display_contrast.mutter._gamma_held", side_effect=[False, True]
-        ):
+        ), mock.patch("display_contrast.mutter._gamma_held", side_effect=[False, True]):
             settle_lut(reapply)
         self.assertEqual(calls["n"], 2)
 

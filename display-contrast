@@ -16,8 +16,7 @@ PY=""
 for candidate in \
   "$SCRIPT_DIR/display-contrast.py" \
   "$SCRIPT_DIR/../share/display-contrast/display-contrast.py" \
-  "/usr/share/display-contrast/display-contrast.py"
-do
+  "/usr/share/display-contrast/display-contrast.py"; do
   if [[ -f "$candidate" ]]; then
     PY="$candidate"
     break
@@ -28,7 +27,10 @@ detect_ui_lang() {
   local pref="${UI_LANG:-${DISPLAY_CONTRAST_LANG:-auto}}"
   local raw part loc=""
   case "$pref" in
-    es|en) printf '%s\n' "$pref"; return 0 ;;
+  es | en)
+    printf '%s\n' "$pref"
+    return 0
+    ;;
   esac
   for raw in "${LANGUAGE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
     part="${raw%%:*}"

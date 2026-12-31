@@ -1,10 +1,12 @@
 """Constantes, rutas XDG y tablas de presets."""
+
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
 from i18n import t, tf
+
 
 def preset_label(name: str, meta: dict) -> str:
     if name in PRESETS:
@@ -14,11 +16,13 @@ def preset_label(name: str, meta: dict) -> str:
             return translated
     return str(meta.get("label", name))
 
+
 def tool_label(key: str, meta: dict) -> str:
     translated = t(f"tool_{key.replace('-', '_')}")
     if translated != f"tool_{key.replace('-', '_')}":
         return translated
     return str(meta.get("label", key))
+
 
 # Repo y layout instalado: VERSION / wrapper viven junto a display-contrast.py,
 # un nivel arriba del paquete display_contrast/.
@@ -67,12 +71,14 @@ DEFAULT_GAMMASTEP_MODE = "together"
 
 GAMMASTEP_AUTOSTART = AUTOSTART_DIR / "gammastep-indicator.desktop"
 
+
 def gammastep_mode_label(mode: str) -> str:
     return {
         "together": t("gs_together"),
         "override": t("gs_override"),
         "disable": t("gs_disable"),
     }.get(mode, mode)
+
 
 _TOGETHER_CACHE: dict = {"base": {}, "written": {}, "mode": None}
 
@@ -92,6 +98,7 @@ SETTINGS_DEFAULTS = {
     "exp_shadows": 0.0,
 }
 
+
 def color_mode_label(cm: int) -> str:
     if cm == 0:
         return t("color_srgb")
@@ -100,6 +107,7 @@ def color_mode_label(cm: int) -> str:
     if cm == 2:
         return "BT.2100 / HDR"
     return tf("color_mode_n", cm=cm)
+
 
 DEFAULT_PRESET = "reset"
 
@@ -221,9 +229,11 @@ TOOLS = {
     },
 }
 
+
 def normalize_gammastep_mode(value) -> str:
     mode = str(value or DEFAULT_GAMMASTEP_MODE).strip().lower()
     return mode if mode in GAMMASTEP_MODES else DEFAULT_GAMMASTEP_MODE
+
 
 BUILTIN_PRESET_KEYS = (
     "contrast",
@@ -233,4 +243,3 @@ BUILTIN_PRESET_KEYS = (
     "tint",
     "night_light",
 )
-

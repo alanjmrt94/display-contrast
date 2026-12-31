@@ -1,4 +1,5 @@
 """Curvas de LUT: contraste, gamma, viveza, sombras y CTM."""
+
 from __future__ import annotations
 
 import dbus
@@ -6,6 +7,7 @@ import dbus
 GAMMA_MIN = 0.1
 
 GAMMA_MAX = 5.0
+
 
 def clamp_gamma(gamma: float) -> float:
     """Gamma usable: mayor que 0 y dentro de un rango razonable."""
@@ -17,6 +19,7 @@ def clamp_gamma(gamma: float) -> float:
         return 1.0
     return max(GAMMA_MIN, min(GAMMA_MAX, value))
 
+
 def _as_float(value, default: float) -> float:
     try:
         out = float(value)
@@ -25,6 +28,7 @@ def _as_float(value, default: float) -> float:
     if out != out:
         return default
     return out
+
 
 def _as_bool(value, default: bool) -> bool:
     if isinstance(value, bool):
@@ -39,6 +43,7 @@ def _as_bool(value, default: bool) -> bool:
             return False
     return default
 
+
 def tone_map(x: float, contrast: float, gamma: float, brightness: float) -> float:
     y = (x - 0.5) * contrast + 0.5 + brightness
     y = max(0.0, min(1.0, y))
@@ -47,12 +52,14 @@ def tone_map(x: float, contrast: float, gamma: float, brightness: float) -> floa
         y = y ** (1.0 / gamma)
     return y
 
+
 def apply_shadows_lift(y: float, shadows: float) -> float:
     """Levanta negros sin saturar blancos. shadows 0 = neutro."""
     s = max(0.0, min(0.35, float(shadows)))
     if s < 1e-6:
         return y
     return max(0.0, min(1.0, y + s * (1.0 - y) ** 2))
+
 
 def apply_viveza_curve(y: float, saturation: float) -> float:
     """Curva S agresiva para Viveza (distinta del contraste lineal).
@@ -69,6 +76,7 @@ def apply_viveza_curve(y: float, saturation: float) -> float:
     if y < 0.5:
         return 0.5 * (2.0 * y) ** k
     return 1.0 - 0.5 * (2.0 * (1.0 - y)) ** k
+
 
 def make_rgb_luts(
     size: int,
@@ -138,12 +146,14 @@ def make_rgb_luts(
 
     return chan_lut(c_r, g_r), chan_lut(c_g, g_g), chan_lut(c_b, g_b)
 
+
 def s31_32_sign_magnitude(value: float) -> int:
     """S31.32 sign-magnitude (formato RandR/Mutter CTM)."""
     temp = int(round(abs(value) * (1 << 32))) & 0x7FFFFFFFFFFFFFFF
     if value < 0:
         temp |= 1 << 63
     return temp
+
 
 def saturation_ctm(sat: float) -> tuple:
     r, g, b = 0.2126, 0.7152, 0.0722
@@ -168,4 +178,3 @@ def saturation_ctm(sat: float) -> tuple:
         c(m21),
         c(m22),
     )
-

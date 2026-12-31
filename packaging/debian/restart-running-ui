@@ -23,14 +23,23 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --dry-run) DRY_RUN=1; shift ;;
-    --stop-only) STOP_ONLY=1; shift ;;
-    -h|--help) usage; exit 0 ;;
-    *)
-      echo "opción desconocida: $1" >&2
-      usage >&2
-      exit 2
-      ;;
+  --dry-run)
+    DRY_RUN=1
+    shift
+    ;;
+  --stop-only)
+    STOP_ONLY=1
+    shift
+    ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    echo "opción desconocida: $1" >&2
+    usage >&2
+    exit 2
+    ;;
   esac
 done
 
@@ -45,9 +54,9 @@ is_system_ui_cmdline() {
   [[ ${#args[@]} -ge 2 ]] || return 1
   for ((i = 0; i < ${#args[@]}; i++)); do
     case "${args[$i]}" in
-      "$SYSTEM_PY_A"|"$SYSTEM_PY_B")
-        script="${args[$i]}"
-        ;;
+    "$SYSTEM_PY_A" | "$SYSTEM_PY_B")
+      script="${args[$i]}"
+      ;;
     esac
   done
   [[ -n "$script" ]] || return 1
@@ -73,7 +82,7 @@ read_proc_cmdline() {
   local -n _out="$2"
   _out=()
   [[ -r "/proc/${pid}/cmdline" ]] || return 1
-  mapfile -d '' -t _out < "/proc/${pid}/cmdline" || return 1
+  mapfile -d '' -t _out <"/proc/${pid}/cmdline" || return 1
   # cmdline termina en NUL; descartar el token vacío final.
   if [[ ${#_out[@]} -gt 0 && -z "${_out[-1]}" ]]; then
     unset '_out[-1]'
@@ -88,12 +97,12 @@ env_from_pid() {
   [[ -r "/proc/${pid}/environ" ]] || return 1
   while IFS= read -r -d '' line; do
     case "$line" in
-      "${key}="*)
-        printf '%s\n' "${line#*=}"
-        return 0
-        ;;
+    "${key}="*)
+      printf '%s\n' "${line#*=}"
+      return 0
+      ;;
     esac
-  done < "/proc/${pid}/environ"
+  done <"/proc/${pid}/environ"
   return 1
 }
 
@@ -104,8 +113,7 @@ pid_uid() {
 
 wait_pid_exit() {
   local pid="$1"
-  local n
-  for n in $(seq 1 25); do
+  for _ in $(seq 1 25); do
     if ! kill -0 "$pid" 2>/dev/null; then
       return 0
     fi
@@ -324,12 +332,14 @@ for uid in "${UIDS[@]}"; do
     "${CURRENT_DESKTOPS[$idx]}" \
     "${SESSION_DESKTOPS[$idx]}" \
     "${XAUTHORITIES[$idx]}" \
-    "${GDK_BACKENDS[$idx]}"
-  then
+    "${GDK_BACKENDS[$idx]}"; then
     log "no se pudo relanzar la UI de ${USERS[$idx]}"
     fail=1
   fi
   idx=$((idx + 1))
 done
 
+if [[ "$fail" -ne 0 ]]; then
+  exit 1
+fi
 exit 0
